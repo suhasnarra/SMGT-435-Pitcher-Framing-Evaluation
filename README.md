@@ -6,7 +6,7 @@ Class project for SMGT 435 (Baseball Analytics).
 
 **Approach:** A crossed random-effects model credits pitchers and catchers with whole or partial responsibility for pitch characteristics, then decomposes framing runs by characteristic.
 
-**Called-pitch model features** (`CALLED_PITCH_FEATURES`, the HW2 contact-model `xgb_features`): Statcast's constant-acceleration trajectory re-anchored at the release point (`vx0, vy0, vz0, ax, ay, az, x0, z0, extension`); location (`abs_plate_x, plate_z`, height in half-zones `zone_z`, distance outside the zone `zone_dist`); `release_speed`, approach angles (`vaa, abs_haa`), induced vertical and absolute horizontal break; and count/outs (`balls, strikes, outs`). Horizontal quantities are absolute values, so handedness is not modeled.
+**Called-pitch model features** (`CALLED_PITCH_FEATURES`, the HW2 contact-model `xgb_features` minus `vy0`, `plate_z`, and `az`, which duplicate `release_speed`, `zone_z`, and `ind_vert_break`): Statcast's constant-acceleration trajectory re-anchored at the release point (`vx0, vz0, ax, ay, x0, z0, extension`); location (`abs_plate_x`, height in half-zones `zone_z`, distance outside the zone `zone_dist`); `release_speed`, approach angles (`vaa, abs_haa`), induced vertical and absolute horizontal break; and count/outs (`balls, strikes, outs`). Horizontal quantities are absolute values, so handedness is not modeled.
 
 **Data:** Statcast pitch-level data from Baseball Savant via the `sabRmetrics` R package (GitHub: saberpowers/sabRmetrics), downloaded in parallel.
 

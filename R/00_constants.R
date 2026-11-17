@@ -49,13 +49,17 @@ TRAJECTORY_INPUTS <- c(
 )
 
 # Feature space of the called-pitch (strike probability) model: the HW2 contact-model
-# features (xgb_features). Horizontal quantities are absolute values, so the model does not
-# use handedness. Built by add_trajectory_features() and add_zone_location().
+# features (xgb_features), minus three that duplicate a kept feature on Statcast data:
+#   vy0      ~ release_speed  (release speed toward the plate; 99.8% of total speed, r = -0.9997)
+#   plate_z  ~ zone_z         (zone_z also adjusts for the batter's zone)
+#   az       ~ ind_vert_break (same vertical acceleration, scaled by flight time)
+# Horizontal quantities are absolute values, so the model does not use handedness.
+# Built by add_trajectory_features() and add_zone_location().
 CALLED_PITCH_FEATURES <- c(
   # quadratic trajectory, re-anchored at the release point (x0, z0 = release position)
-  "ax", "vx0", "x0", "ay", "vy0", "extension", "az", "vz0", "z0",
+  "ax", "vx0", "x0", "ay", "extension", "vz0", "z0",
   # location relative to the plate and the batter's zone
-  "abs_plate_x", "plate_z", "zone_z", "zone_dist",
+  "abs_plate_x", "zone_z", "zone_dist",
   # velocity, approach angles, and movement
   "release_speed", "vaa", "abs_haa", "ind_vert_break", "abs_horiz_break",
   # game context

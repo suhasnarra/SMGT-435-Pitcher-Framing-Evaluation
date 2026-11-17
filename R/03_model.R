@@ -12,8 +12,8 @@ framing_formula <- function(features = CALLED_PITCH_FEATURES) {
 #' Fit the crossed random-effects logistic model. Features should be standardized first
 #' (standardize_features()): the trajectory terms differ in scale by orders of magnitude.
 #' nAGQ = 0 estimates the fixed effects inside the penalized IRLS step instead of by the
-#' optimizer: with 21 fixed effects the Laplace fit (nAGQ = 1) ran past bobyqa's evaluation
-#' limit on a 60k-pitch sample (6 min), while nAGQ = 0 converged in seconds with fixed
+#' optimizer: with the full 21-feature HW2 set, the Laplace fit (nAGQ = 1) ran past bobyqa's
+#' evaluation limit on a 60k-pitch sample (6 min), while nAGQ = 0 converged in seconds with fixed
 #' effects and variance components within ~1% of it.
 fit_framing_model <- function(pitches, formula = framing_formula(), nAGQ = 0) {
   lme4::glmer(formula, data = pitches, family = stats::binomial(), nAGQ = nAGQ,
