@@ -4,7 +4,14 @@ test_that("framing formula includes characteristics and crossed effects", {
   expect_match(f, "\\(1 \\| pitcher\\) \\+ \\(1 \\| catcher\\)")
 })
 
-test_that("strike_prob_to_runs scales by run value", {
-  expect_equal(strike_prob_to_runs(1), RUNS_PER_STRIKE)
-  expect_equal(strike_prob_to_runs(0.5, runs_per_strike = 0.2), 0.1)
+toy_values <- c("0-0" = 0, "1-0" = 0.04, "0-1" = -0.04, "3-2" = 0, "4-2" = 0.3, "3-3" = -0.3)
+
+test_that("strike_run_value is v(c + ball) - v(c + strike)", {
+  expect_equal(strike_run_value(c("0-0", "3-2"), toy_values), c(0.08, 0.6))
+  expect_true(all(strike_run_value(COUNT_LEVELS) > 0))
+})
+
+test_that("framing_run_value is the observed-minus-expected count value", {
+  expect_equal(framing_run_value(c(1, 0), 0.25, "3-2", toy_values), c(0.45, -0.15))
+  expect_equal(strike_prob_to_runs(0.5, "0-0", toy_values), 0.04)
 })

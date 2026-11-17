@@ -15,11 +15,12 @@ R/
   01_data_acquire.R   parallel Statcast download (sabRmetrics), cached to data/raw
   02_data_clean.R     filter called pitches; zone height, count, pitch-type families
   03_model.R          crossed random-effects (pitcher x catcher) glmer
-  04_decompose.R      convert effects to framing runs
+  04_decompose.R      convert effects to framing runs via count values
   05_visualize.R      figures
 scripts/
   install_packages.R  install missing dependencies
   run_pipeline.R      end-to-end pipeline
+  compute_count_values.R  count values -> data/count_values.csv (loaded by 00_constants.R)
 tests/
   testthat.R          test runner
   testthat/           unit tests for R/ functions
