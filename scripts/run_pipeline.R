@@ -1,8 +1,8 @@
 # End-to-end pipeline. Run from the project root.
 for (f in sort(list.files("R", pattern = "\\.R$", full.names = TRUE))) source(f)
 
-pitches <- purrr::map_dfr(SEASONS, fetch_statcast_season)
-called <- pitches |> filter_called_pitches() |> standardize_characteristics()
+pitches <- fetch_statcast_seasons(SEASONS)
+called <- pitches |> clean_pitches() |> standardize_characteristics()
 readr::write_rds(called, file.path(DIR_PROCESSED, "called_pitches.rds"))
 
 model <- fit_framing_model(called)
