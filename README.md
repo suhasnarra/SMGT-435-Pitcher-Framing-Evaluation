@@ -9,9 +9,31 @@ Class project for SMGT 435 (Baseball Analytics).
 **Data:** Pitch tracking, event, and player data via the `baseballr` R package.
 
 ## Structure
-- `R/` modular functions and global constants
-- `data/raw/`, `data/processed/` (contents not tracked)
-- `output/` figures and tables
-- `docs/` proposal and write-ups
+```
+R/
+  00_constants.R      global constants (paths, seasons, pitch characteristics, run values)
+  01_data_acquire.R   Statcast download via baseballr, cached to data/raw
+  02_data_clean.R     filter called pitches, standardize characteristics
+  03_model.R          crossed random-effects (pitcher x catcher) glmer
+  04_decompose.R      convert effects to framing runs
+  05_visualize.R      figures
+scripts/
+  install_packages.R  install missing dependencies
+  run_pipeline.R      end-to-end pipeline
+tests/
+  testthat.R          test runner
+  testthat/           unit tests for R/ functions
+data/raw/, data/processed/   (contents not tracked)
+output/figures/, output/tables/, output/models/
+docs/                 proposal and write-ups
+```
+
+## Usage
+Run from the project root (or open the `.Rproj` in RStudio):
+```
+Rscript scripts/install_packages.R
+Rscript tests/testthat.R
+Rscript scripts/run_pipeline.R
+```
 
 All code is written in R as functions or global constants, and tested before pushing.
