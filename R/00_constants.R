@@ -50,5 +50,9 @@ PITCH_CHARACTERISTICS <- c(
 # Models fit on all pitches; this only filters output, so changing it needs no refit.
 MIN_CALLED_PITCHES <- 500
 
-# Approximate run value of converting a ball into a called strike.
-RUNS_PER_STRIKE <- 0.125
+# Count value v(c) by "balls-strikes" count (batter's runs), incl. PA-ending counts
+# ("4-x" = walk, "x-3" = strikeout). Built by scripts/compute_count_values.R.
+COUNT_VALUES_PATH <- file.path(PROJECT_ROOT, "data", "count_values.csv")
+COUNT_VALUES <- if (file.exists(COUNT_VALUES_PATH)) {
+  with(read.csv(COUNT_VALUES_PATH), setNames(value, count))
+}
