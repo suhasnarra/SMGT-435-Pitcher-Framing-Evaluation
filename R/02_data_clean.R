@@ -46,7 +46,7 @@ time_from_y50 <- function(y, vy0, ay) {
   (-vy0 - sqrt(vy0^2 - 2 * ay * (STATCAST_Y0 - y))) / ay
 }
 
-#' Trajectory features (HW2's xgb_features). Statcast fits a constant-acceleration
+#' Trajectory features (HW2's xgb_features; CALLED_PITCH_FEATURES uses a subset). Statcast fits a constant-acceleration
 #' trajectory with velocity measured at y = 50 ft; this re-anchors it at the release point
 #' (y = release_pos_y), so vx0/vy0/vz0 become release velocity and x0/z0 the release
 #' position, then derives flight time, movement, and approach angles at the plate.

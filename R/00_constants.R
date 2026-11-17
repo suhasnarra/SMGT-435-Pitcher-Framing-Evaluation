@@ -48,20 +48,25 @@ TRAJECTORY_INPUTS <- c(
   "release_speed", "plate_x", "plate_z", "outs"
 )
 
-# Feature space of the called-pitch (strike probability) model: the HW2 contact-model
-# features (xgb_features), minus three that duplicate a kept feature on Statcast data:
-#   vy0      ~ release_speed  (release speed toward the plate; 99.8% of total speed, r = -0.9997)
-#   plate_z  ~ zone_z         (zone_z also adjusts for the batter's zone)
-#   az       ~ ind_vert_break (same vertical acceleration, scaled by flight time)
+# Feature space of the called-pitch (strike probability) model. A pitch's constant-
+# acceleration flight has 9 degrees of freedom; this set spends one feature on each
+# (release point, speed, movement, drag, plate location), plus zone distance and context,
+# so any one feature can be set to its population mean while the others stay fixed and
+# the result is still a realistic pitch (VIF <= 4.3 on 2024 data).
+# Dropped from the HW2 xgb_features because the physical basis determines them
+# (linear R^2 on 2024 data): vy0 (0.9997), vaa (0.99), az (0.99), vz0 (0.98),
+# plate_z (0.98), and vx0, ax, abs_haa (which also carry handedness this model ignores).
 # Horizontal quantities are absolute values, so the model does not use handedness.
 # Built by add_trajectory_features() and add_zone_location().
 CALLED_PITCH_FEATURES <- c(
-  # quadratic trajectory, re-anchored at the release point (x0, z0 = release position)
-  "ax", "vx0", "x0", "ay", "extension", "vz0", "z0",
+  # release point
+  "x0", "z0", "extension",
+  # velocity and drag
+  "release_speed", "ay",
+  # movement
+  "ind_vert_break", "abs_horiz_break",
   # location relative to the plate and the batter's zone
   "abs_plate_x", "zone_z", "zone_dist",
-  # velocity, approach angles, and movement
-  "release_speed", "vaa", "abs_haa", "ind_vert_break", "abs_horiz_break",
   # game context
   "balls", "strikes", "outs"
 )

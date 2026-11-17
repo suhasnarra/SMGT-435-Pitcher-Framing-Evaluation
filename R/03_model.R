@@ -1,7 +1,7 @@
 # Crossed random-effects framing model.
 
-#' Build the model formula: fixed effects for the called-pitch features (HW2's
-#' xgb_features), crossed random intercepts for pitcher and catcher.
+#' Build the model formula: fixed effects for the called-pitch features,
+#' crossed random intercepts for pitcher and catcher.
 framing_formula <- function(features = CALLED_PITCH_FEATURES) {
   stats::as.formula(paste(
     "is_strike ~", paste(features, collapse = " + "),
