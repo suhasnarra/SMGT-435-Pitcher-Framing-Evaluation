@@ -40,11 +40,35 @@ PITCH_TYPE_FAMILIES <- c(
   FS = "FS", FO = "FS"             # splitter, forkball
 )
 
-# Pitch characteristics decomposed in the framing model.
-PITCH_CHARACTERISTICS <- c(
-  "release_speed", "release_spin_rate", "pfx_x", "pfx_z",
-  "release_pos_x", "release_pos_z", "plate_x", "plate_z"
+# Statcast columns the trajectory and zone features are derived from. Statcast reports
+# the quadratic trajectory (vx0, vy0, vz0, ax, ay, az) at y = 50 ft from home plate and
+# plate_x / plate_z at the front of the plate (y = 17/12 ft).
+TRAJECTORY_INPUTS <- c(
+  "vx0", "vy0", "vz0", "ax", "ay", "az", "release_pos_y", "extension",
+  "release_speed", "plate_x", "plate_z", "outs"
 )
+
+# Feature space of the called-pitch (strike probability) model: the HW2 contact-model
+# features (xgb_features). Horizontal quantities are absolute values, so the model does not
+# use handedness. Built by add_trajectory_features() and add_zone_location().
+CALLED_PITCH_FEATURES <- c(
+  # quadratic trajectory, re-anchored at the release point (x0, z0 = release position)
+  "ax", "vx0", "x0", "ay", "vy0", "extension", "az", "vz0", "z0",
+  # location relative to the plate and the batter's zone
+  "abs_plate_x", "plate_z", "zone_z", "zone_dist",
+  # velocity, approach angles, and movement
+  "release_speed", "vaa", "abs_haa", "ind_vert_break", "abs_horiz_break",
+  # game context
+  "balls", "strikes", "outs"
+)
+
+# Physical constants (feet, seconds).
+GRAVITY_FT_S2 <- 32.174
+STATCAST_Y0 <- 50          # depth where Statcast's vx0/vy0/vz0 are measured
+PLATE_FRONT_Y <- 17 / 12   # depth of plate_x / plate_z (front of home plate)
+# Half the plate width plus a ball radius: a pitch with |plate_x| below this touches the plate.
+ZONE_HALF_WIDTH <- 17 / 24 + 0.12
+BALL_RADIUS_FT <- 0.12
 
 # Minimum called pitches for a player to appear in reported tables.
 # Models fit on all pitches; this only filters output, so changing it needs no refit.

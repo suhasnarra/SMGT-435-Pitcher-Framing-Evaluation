@@ -4,6 +4,11 @@ test_that("framing formula includes characteristics and crossed effects", {
   expect_match(f, "\\(1 \\| pitcher\\) \\+ \\(1 \\| catcher\\)")
 })
 
+test_that("default framing formula uses every called-pitch feature", {
+  expect_setequal(all.vars(framing_formula()), c("is_strike", CALLED_PITCH_FEATURES, "pitcher", "catcher"))
+  expect_length(CALLED_PITCH_FEATURES, 21)
+})
+
 toy_values <- c("0-0" = 0, "1-0" = 0.04, "0-1" = -0.04, "3-2" = 0, "4-2" = 0.3, "3-3" = -0.3)
 
 test_that("strike_run_value is v(c + ball) - v(c + strike)", {

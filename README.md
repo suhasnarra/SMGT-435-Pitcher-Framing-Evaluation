@@ -4,7 +4,9 @@ Class project for SMGT 435 (Baseball Analytics).
 
 **Research question:** Can a pitcher improve framing, or is framing an artifact of innate pitch characteristics (e.g., pitch type) that are difficult to change?
 
-**Approach:** A crossed random-effects model credits pitchers and catchers with whole or partial responsibility for pitch characteristics (velocity, spin, break, release point, location), then decomposes framing runs by characteristic.
+**Approach:** A crossed random-effects model credits pitchers and catchers with whole or partial responsibility for pitch characteristics, then decomposes framing runs by characteristic.
+
+**Called-pitch model features** (`CALLED_PITCH_FEATURES`, the HW2 contact-model `xgb_features`): Statcast's constant-acceleration trajectory re-anchored at the release point (`vx0, vy0, vz0, ax, ay, az, x0, z0, extension`); location (`abs_plate_x, plate_z`, height in half-zones `zone_z`, distance outside the zone `zone_dist`); `release_speed`, approach angles (`vaa, abs_haa`), induced vertical and absolute horizontal break; and count/outs (`balls, strikes, outs`). Horizontal quantities are absolute values, so handedness is not modeled.
 
 **Data:** Statcast pitch-level data from Baseball Savant via the `sabRmetrics` R package (GitHub: saberpowers/sabRmetrics), downloaded in parallel.
 
@@ -13,8 +15,8 @@ Class project for SMGT 435 (Baseball Analytics).
 R/
   00_constants.R      global constants (paths, seasons, pitch characteristics, run values)
   01_data_acquire.R   parallel Statcast download (sabRmetrics), cached to data/raw
-  02_data_clean.R     filter called pitches; zone height, count, pitch-type families
-  03_model.R          crossed random-effects (pitcher x catcher) glmer
+  02_data_clean.R     filter called pitches; zone location, trajectory features, count, pitch-type families
+  03_model.R          crossed random-effects (pitcher x catcher) glmer on CALLED_PITCH_FEATURES
   04_decompose.R      convert effects to framing runs via count values
   05_visualize.R      figures
 scripts/

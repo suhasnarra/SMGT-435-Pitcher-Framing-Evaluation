@@ -2,7 +2,7 @@
 for (f in sort(list.files("R", pattern = "\\.R$", full.names = TRUE))) source(f)
 
 pitches <- fetch_statcast_seasons(SEASONS)
-called <- pitches |> clean_pitches() |> standardize_characteristics()
+called <- pitches |> clean_pitches() |> standardize_features()
 readr::write_rds(called, file.path(DIR_PROCESSED, "called_pitches.rds"))
 
 model <- fit_framing_model(called)
