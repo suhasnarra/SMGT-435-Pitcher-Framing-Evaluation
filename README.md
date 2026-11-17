@@ -6,14 +6,14 @@ Class project for SMGT 435 (Baseball Analytics).
 
 **Approach:** A crossed random-effects model credits pitchers and catchers with whole or partial responsibility for pitch characteristics (velocity, spin, break, release point, location), then decomposes framing runs by characteristic.
 
-**Data:** Pitch tracking, event, and player data via the `baseballr` R package.
+**Data:** Statcast pitch-level data from Baseball Savant via the `sabRmetrics` R package (GitHub: saberpowers/sabRmetrics), downloaded in parallel.
 
 ## Structure
 ```
 R/
   00_constants.R      global constants (paths, seasons, pitch characteristics, run values)
-  01_data_acquire.R   Statcast download via baseballr, cached to data/raw
-  02_data_clean.R     filter called pitches, standardize characteristics
+  01_data_acquire.R   parallel Statcast download (sabRmetrics), cached to data/raw
+  02_data_clean.R     filter called pitches; zone height, count, pitch-type families
   03_model.R          crossed random-effects (pitcher x catcher) glmer
   04_decompose.R      convert effects to framing runs
   05_visualize.R      figures
