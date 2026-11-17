@@ -27,6 +27,13 @@ test_that("filter_called_pitches keeps only complete called pitches", {
   expect_s3_class(out$catcher, "factor")
 })
 
+test_that("filter_called_pitches drops pitches with an unknown batter side", {
+  df <- make_pitches(3)
+  df$bat_side <- c("L", "R", "S")
+  out <- filter_called_pitches(df)
+  expect_equal(as.character(out$bat_side), c("L", "R"))
+})
+
 test_that("filter_called_pitches drops missing or inverted strike zones", {
   df <- make_pitches(3)
   df$strike_zone_top[1] <- NA
@@ -105,7 +112,10 @@ test_that("clean_pitches composes every step and adds season", {
   expect_equal(nrow(out), 2)
   expect_true(all(c("is_strike", "plate_z_norm", "count", "pitch_type", "pitch_type_code",
                     "season", CALLED_PITCH_FEATURES) %in% names(out)))
-  expect_true(all(is.finite(as.matrix(out[CALLED_PITCH_FEATURES]))))
+  numeric_features <- setdiff(CALLED_PITCH_FEATURES, "bat_side")
+  expect_true(all(is.finite(as.matrix(out[numeric_features]))))
+  expect_s3_class(out$bat_side, "factor")
+  expect_equal(levels(out$bat_side), c("L", "R"))
   expect_type(out$season, "integer")
 })
 
@@ -115,10 +125,12 @@ test_that("clean_pitches drops pitches whose features are not finite", {
   expect_equal(nrow(suppressWarnings(clean_pitches(df))), 2)
 })
 
-test_that("standardize_features centers and scales every model feature", {
-  df <- as.data.frame(setNames(lapply(seq_along(CALLED_PITCH_FEATURES), function(i) rnorm(20, i, i)),
-                               CALLED_PITCH_FEATURES))
+test_that("standardize_features centers and scales numeric features and leaves factors", {
+  num <- setdiff(CALLED_PITCH_FEATURES, "bat_side")
+  df <- as.data.frame(setNames(lapply(seq_along(num), function(i) rnorm(20, i, i)), num))
+  df$bat_side <- factor(rep(c("L", "R"), 10))
   out <- standardize_features(df)
-  expect_equal(unname(colMeans(out)), rep(0, length(CALLED_PITCH_FEATURES)))
-  expect_equal(unname(apply(out, 2, sd)), rep(1, length(CALLED_PITCH_FEATURES)))
+  expect_equal(unname(colMeans(out[num])), rep(0, length(num)))
+  expect_equal(unname(apply(out[num], 2, sd)), rep(1, length(num)))
+  expect_identical(out$bat_side, df$bat_side)
 })

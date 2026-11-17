@@ -12,8 +12,10 @@ filter_called_pitches <- function(pitches, cols = TRAJECTORY_INPUTS) {
     dplyr::mutate(
       is_strike = as.integer(description == "called_strike"),
       pitcher = factor(pitcher_id),
-      catcher = factor(fielder_2_id)
-    )
+      catcher = factor(fielder_2_id),
+      bat_side = factor(bat_side, levels = c("L", "R"))
+    ) |>
+    dplyr::filter(!is.na(bat_side))
 }
 
 #' Express vertical location relative to the batter's zone: 0 = bottom, 1 = top.
@@ -104,13 +106,15 @@ clean_pitches <- function(pitches, features = CALLED_PITCH_FEATURES) {
     normalize_zone_height() |>
     add_zone_location() |>
     add_trajectory_features() |>
-    dplyr::filter(dplyr::if_all(dplyr::all_of(features), is.finite)) |>
+    dplyr::filter(dplyr::if_all(dplyr::all_of(features) & dplyr::where(is.numeric), is.finite)) |>
     add_count() |>
     add_pitch_type() |>
     dplyr::mutate(season = as.integer(year))
 }
 
-#' Center and scale model features so coefficients are comparable.
+#' Center and scale the numeric model features so coefficients are comparable
+#' (factors such as bat_side are left as they are).
 standardize_features <- function(pitches, cols = CALLED_PITCH_FEATURES) {
-  dplyr::mutate(pitches, dplyr::across(dplyr::all_of(cols), ~ as.numeric(scale(.x))))
+  dplyr::mutate(pitches, dplyr::across(dplyr::all_of(cols) & dplyr::where(is.numeric),
+                                       ~ as.numeric(scale(.x))))
 }

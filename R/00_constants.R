@@ -17,7 +17,7 @@ SEASONS <- 2024
 # Parallel download workers: every core but one (as in HW3).
 DOWNLOAD_WORKERS <- max(1L, parallel::detectCores() - 1L)
 
-REQUIRED_PACKAGES <- c("sabRmetrics", "dplyr", "purrr", "readr", "lme4", "ggplot2", "testthat")
+REQUIRED_PACKAGES <- c("sabRmetrics", "dplyr", "purrr", "readr", "lme4", "mgcv", "ggplot2", "testthat")
 
 # Only called pitches (ball or called strike) are framing opportunities.
 CALLED_PITCH_DESCRIPTIONS <- c("ball", "called_strike", "blocked_ball")
@@ -50,13 +50,14 @@ TRAJECTORY_INPUTS <- c(
 
 # Feature space of the called-pitch (strike probability) model. A pitch's constant-
 # acceleration flight has 9 degrees of freedom; this set spends one feature on each
-# (release point, speed, movement, drag, plate location), plus zone distance and context,
-# so any one feature can be set to its population mean while the others stay fixed and
-# the result is still a realistic pitch (VIF <= 4.3 on 2024 data).
+# (release point, speed, movement, drag, plate location), plus zone distance, batter
+# side, and context, so any one feature can be set to its population mean while the
+# others stay fixed and the result is still a realistic pitch (VIF <= 4.4 on 2024 data).
 # Dropped from the HW2 xgb_features because the physical basis determines them
 # (linear R^2 on 2024 data): vy0 (0.9997), vaa (0.99), az (0.99), vz0 (0.98),
-# plate_z (0.98), and vx0, ax, abs_haa (which also carry handedness this model ignores).
-# Horizontal quantities are absolute values, so the model does not use handedness.
+# plate_z (0.98), and vx0, ax, haa.
+# Horizontal quantities are signed, from the catcher's view (plate_x > 0 is the first-base
+# side): the called zone is not symmetric and depends on bat_side.
 # Built by add_trajectory_features() and add_zone_location().
 CALLED_PITCH_FEATURES <- c(
   # release point
@@ -64,12 +65,20 @@ CALLED_PITCH_FEATURES <- c(
   # velocity and drag
   "release_speed", "ay",
   # movement
-  "ind_vert_break", "abs_horiz_break",
+  "ind_vert_break", "horiz_break",
   # location relative to the plate and the batter's zone
-  "abs_plate_x", "zone_z", "zone_dist",
+  "plate_x", "zone_z", "zone_dist", "bat_side",
   # game context
   "balls", "strikes", "outs"
 )
+
+# Continuous pitch characteristics in the smooth model (R/03_model.R): the features that
+# mean_substitution_effect() can set to their population mean. Location is plate_x, zone_z.
+GAM_CHARACTERISTICS <- c("x0", "z0", "extension", "release_speed", "ay",
+                         "ind_vert_break", "horiz_break", "plate_x", "zone_z")
+
+# Threads for mgcv::bam.
+MODEL_THREADS <- max(1L, parallel::detectCores() - 1L)
 
 # Physical constants (feet, seconds).
 GRAVITY_FT_S2 <- 32.174
