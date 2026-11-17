@@ -14,9 +14,20 @@ cat("Raw pitches:", nrow(raw), " Called pitches kept:", nrow(called), "\n")
 check(!anyDuplicated(raw[c("game_id", "event_index", "pitch_number")]), "no duplicate raw pitches")
 check(all(raw$game_type == "R"), "raw data is regular season only")
 check(all(called$description %in% CALLED_PITCH_DESCRIPTIONS), "only called pitches")
-check(!anyNA(called[c(PITCH_CHARACTERISTICS, "plate_z_norm", "count", "pitch_type")]),
-      "no missing characteristics, zone height, count, or pitch type")
+check(!anyNA(called[c(CALLED_PITCH_FEATURES, "plate_z_norm", "count", "pitch_type")]),
+      "no missing features, zone height, count, or pitch type")
 check(all(levels(called$count) == COUNT_LEVELS) && !anyNA(called$count), "12 valid counts")
+
+# Trajectory re-anchoring: the derived release point and release velocity should agree with
+# Statcast's own release_pos_x / release_pos_z and release_speed (mph).
+release_gap <- with(called, pmax(abs(x0 - release_pos_x), abs(z0 - release_pos_z)))
+speed_gap <- with(called, sqrt(vx0^2 + vy0^2 + vz0^2) * 3600 / 5280 - release_speed)
+cat("Release point gap (ft), 99th pct:", quantile(release_gap, 0.99),
+    " Release speed gap (mph), 1st/99th pct:", quantile(speed_gap, c(0.01, 0.99)), "\n")
+check(quantile(release_gap, 0.99) < 0.05, "derived x0/z0 match Statcast release point")
+check(all(abs(quantile(speed_gap, c(0.01, 0.99))) < 0.5), "derived release velocity matches release_speed")
+check(abs(cor(called$ind_vert_break, called$pfx_z)) > 0.95 && abs(cor(called$horiz_break, called$pfx_x)) > 0.95,
+      "derived break tracks Statcast pfx_x / pfx_z")
 
 # Zone normalization: called-strike rate should peak inside [0, 1] and be low well outside.
 zone <- called |>
