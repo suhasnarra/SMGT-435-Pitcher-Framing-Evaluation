@@ -1,0 +1,10 @@
+.Rproj.user/
+.Rhistory
+.RData
+.Rapp.history
+.DS_Store
+renv/library/
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
