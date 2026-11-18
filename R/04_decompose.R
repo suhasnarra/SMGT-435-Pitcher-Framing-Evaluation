@@ -1,6 +1,57 @@
 # Converting model output into framing runs, using count values (SMGT 435 notes, sec. 4.4).
 # Runs are from the defense's side: positive = runs saved.
 
+# ---- Count values (SMGT 435 notes, sec. 4.2) -------------------------------------------
+# v(c) is the average linear weight of the plate appearance (PA) outcome over PAs that pass
+# through count c. Four-ball counts take the walk's linear weight and three-strike counts
+# the strikeout's. Values are from the batter's side (runs).
+
+#' One row per PA: outcome, base-out state at the start, runs on the play, and runs
+#' scored from the start of the PA to the end of the half-inning.
+plate_appearances <- function(pitches) {
+  pitches |>
+    dplyr::arrange(game_id, event_index, pitch_number) |>
+    dplyr::summarise(
+      outcome = dplyr::last(events), inning = inning[1], half = half_inning[1],
+      state = paste0(outs[1], ":", +!is.na(pre_runner_1b_id[1]), +!is.na(pre_runner_2b_id[1]),
+                     +!is.na(pre_runner_3b_id[1])),
+      score = bat_score[1], runs_on_play = dplyr::last(post_bat_score) - bat_score[1],
+      .by = c(game_id, event_index)
+    ) |>
+    dplyr::mutate(runs_to_end = max(score + runs_on_play) - score,
+                  next_state = dplyr::lead(state), .by = c(game_id, inning, half))
+}
+
+#' Linear weight of each outcome: mean change in base-out run expectancy plus runs scored.
+#' Run expectancy uses innings 1-8 only (later innings can end early).
+linear_weights <- function(pas) {
+  re <- with(dplyr::filter(pas, inning <= 8), tapply(runs_to_end, state, mean))
+  lw <- pas |>
+    dplyr::filter(!is.na(outcome)) |>
+    dplyr::mutate(lw = dplyr::coalesce(re[next_state], 0) - re[state] + runs_on_play) |>
+    dplyr::summarise(lw = mean(lw), .by = outcome)
+  setNames(lw$lw, lw$outcome)
+}
+
+#' Count value for every count, including the PA-ending counts (4 balls, 3 strikes).
+#' Each PA counts once per count it passes through (two-strike fouls repeat counts).
+count_values <- function(pitches) {
+  pas <- plate_appearances(pitches)
+  lw <- linear_weights(pas)
+  live <- pitches |>
+    dplyr::distinct(game_id, event_index, balls, strikes) |>
+    dplyr::inner_join(dplyr::select(pas, game_id, event_index, outcome), by = c("game_id", "event_index")) |>
+    dplyr::filter(outcome %in% setdiff(names(lw), NON_PITCH_OUTCOMES)) |>
+    dplyr::summarise(value = mean(lw[outcome]), n = dplyr::n(), .by = c(balls, strikes)) |>
+    dplyr::transmute(count = paste(balls, strikes, sep = "-"), value, n)
+  ending <- data.frame(count = c(paste(4, 0:2, sep = "-"), paste(0:3, 3, sep = "-")),
+                       value = unname(lw[c(rep("walk", 3), rep("strikeout", 4))]))
+  dplyr::bind_rows(live, ending) |> dplyr::arrange(count)
+}
+
+# ---- Framing runs and leaderboards -----------------------------------------------------
+
+
 #' Run value of a called strike over a ball in each "balls-strikes" count: v(c+ball) - v(c+strike).
 strike_run_value <- function(count, values = COUNT_VALUES) {
   bs <- matrix(as.integer(unlist(strsplit(as.character(count), "-"))), ncol = 2, byrow = TRUE)

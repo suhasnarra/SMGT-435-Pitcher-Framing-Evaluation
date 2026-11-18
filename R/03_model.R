@@ -10,6 +10,23 @@
 #      levels made a one-stage fit run past 10 minutes on 60k pitches; lme4 keeps them
 #      sparse.
 
+#' lapply() over forked worker processes (parallel::mclapply; serial on Windows, where
+#' forking is unavailable). Stops if any worker fails, instead of returning its error.
+par_lapply <- function(X, FUN, workers = MODEL_THREADS) {
+  if (.Platform$OS.type == "windows" || workers <= 1 || length(X) <= 1) return(lapply(X, FUN))
+  # mclapply warns when a worker errors; the error itself is raised below.
+  out <- withCallingHandlers(
+    parallel::mclapply(X, FUN, mc.cores = min(workers, length(X)), mc.preschedule = FALSE),
+    warning = function(w) if (grepl("resulted in an error", conditionMessage(w))) invokeRestart("muffleWarning"))
+  failed <- vapply(out, function(o) is.null(o) || inherits(o, "try-error"), logical(1))
+  if (any(failed)) {
+    stop("parallel worker failed: ",
+         if (is.null(out[[which(failed)[1]]])) "no result (killed?)"
+         else conditionMessage(attr(out[[which(failed)[1]]], "condition")))
+  }
+  out
+}
+
 # ---- Stage a: smooth pitch model (mgcv::bam) -------------------------------------------
 
 #' Add the grouping and contrast factors the smooth model needs:
@@ -71,12 +88,12 @@ fit_framing_gam <- function(pitches, formula = framing_gam_formula(), threads = 
             method = "fREML", discrete = TRUE, nthreads = threads)
 }
 
-#' Fit one smooth model per pitch group; returns a named list of bam fits.
+#' Fit one smooth model per pitch group, in parallel; returns a named list of bam fits.
 fit_framing_gams <- function(pitches, ...) {
   groups <- levels(droplevels(pitches$pitch_group))
-  stats::setNames(lapply(groups, function(g) {
+  par_lapply(stats::setNames(groups, groups), function(g) {
     fit_framing_gam(pitches[pitches$pitch_group == g, ], ...)
-  }), groups)
+  })
 }
 
 #' Pitch-type levels a smooth model was fit with.
@@ -86,18 +103,19 @@ gam_pitch_types <- function(model) levels(model$model$pitch_type)
 #' terms: what the pitch itself (location, count, characteristics) is worth. Works on
 #' pitches the models were not fit on; their pitchers and catchers need not be in the fit.
 predict_pitch_log_odds <- function(gams, pitches) {
-  out <- rep(NA_real_, nrow(pitches))
-  for (g in names(gams)) {
+  by_group <- par_lapply(names(gams), function(g) {
     rows <- which(pitches$pitch_group == g)
-    if (!length(rows)) next
+    if (!length(rows)) return(list(rows = rows, eta = numeric()))
     m <- gams[[g]]
     data <- prepare_gam_data(pitches[rows, ], gam_pitch_types(m))
     # Player terms are excluded, but predict() still builds them: use a fitted level.
     data$pitcher <- factor(levels(m$model$pitcher)[1], levels = levels(m$model$pitcher))
     data$catcher <- factor(levels(m$model$catcher)[1], levels = levels(m$model$catcher))
-    out[rows] <- as.numeric(stats::predict(m, newdata = data, type = "link",
-                                           exclude = c("s(pitcher)", "s(catcher)")))
-  }
+    list(rows = rows, eta = as.numeric(stats::predict(m, newdata = data, type = "link",
+                                                      exclude = c("s(pitcher)", "s(catcher)"))))
+  })
+  out <- rep(NA_real_, nrow(pitches))
+  for (g in by_group) out[g$rows] <- g$eta
   out
 }
 
@@ -127,10 +145,11 @@ player_variance_components <- function(model) {
 #' `feature` is set to its population mean and everything else stays as pitched. With
 #' interactions, this includes the feature's main effect and every interaction it is in.
 #' Fit per pitch group, so the mean is the group's mean (e.g. an average fastball's speed).
-mean_substitution_effect <- function(model, pitches, feature, data = prepare_gam_data(pitches)) {
+#' Pass `eta` (the model's log-odds on `data`) to reuse it across features.
+mean_substitution_effect <- function(model, pitches, feature, data = prepare_gam_data(pitches),
+                                     eta = stats::predict(model, newdata = data, type = "link")) {
   counterfactual <- data
   counterfactual[[feature]] <- mean(data[[feature]])
-  eta <- stats::predict(model, newdata = data, type = "link")
   eta_cf <- stats::predict(model, newdata = counterfactual, type = "link")
   data.frame(feature = feature,
              delta_log_odds = unname(eta - eta_cf),

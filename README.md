@@ -32,19 +32,29 @@ R/
   01_data_acquire.R   Statcast download; ABS challenges from the MLB Stats API
   02_data_clean.R     called pitches, initial call, 2026 restatement, zone and trajectory features
   03_model.R          pitch model (bam) and player effects (glmer); holdout metrics
-  04_decompose.R      framing runs, leaderboards, player names
+  04_decompose.R      count values, framing runs, leaderboards, player names
   05_visualize.R      figures
   06_validate.R       comparison with Savant
+  07_run.R            pipeline steps: run_count_values(), run_pipeline(), run_savant_comparison()
+  full_pipeline.R     all modules plus the run steps in one file (generated; for submission)
 scripts/
   install_packages.R, compute_count_values.R, run_pipeline.R, compare_savant.R
+  build_full_pipeline.R  regenerate R/full_pipeline.R after editing a module
 tests/testthat/       unit tests
 ```
 
 ## Usage
-Run from the project root:
+Run from the project root. The whole project in one step, about 11 minutes and at most
+~12 GB of memory on a 12-core Mac (model fits run in parallel on `MODEL_THREADS` worker
+processes; set it lower to use less memory):
 ```
 Rscript scripts/install_packages.R
-Rscript tests/testthat.R
+Rscript R/full_pipeline.R
+```
+Or step by step, and the tests:
+```
+Rscript scripts/compute_count_values.R
 Rscript scripts/run_pipeline.R
 Rscript scripts/compare_savant.R
+Rscript tests/testthat.R
 ```

@@ -1,5 +1,3 @@
-source(file.path(PROJECT_ROOT, "scripts", "compute_count_values.R"))
-
 # One half-inning, bases empty: PA 1 walks (2 pitches), PA 2 strikes out (3 pitches).
 toy <- data.frame(
   game_id = 1, event_index = c(1, 1, 2, 2, 2), pitch_number = c(1, 2, 1, 2, 3),

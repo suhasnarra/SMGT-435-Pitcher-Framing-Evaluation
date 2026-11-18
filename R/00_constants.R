@@ -77,7 +77,7 @@ TRAJECTORY_INPUTS <- c(
 GAM_CHARACTERISTICS <- c("x0_arm", "z0", "extension", "release_speed", "drag",
                          "ind_vert_break", "horiz_break_arm", "plate_x", "zone_z")
 
-# Threads for mgcv::bam.
+# Worker processes for parallel model fits (par_lapply()) and threads for mgcv::bam.
 MODEL_THREADS <- max(1L, parallel::detectCores() - 1L)
 
 # Physical constants (feet, seconds).
@@ -124,6 +124,8 @@ PLAYER_NAMES_PATH <- file.path(PROJECT_ROOT, "data", "player_names.csv")
 # ("4-x" = walk, "x-3" = strikeout). Built by scripts/compute_count_values.R from
 # COUNT_VALUE_SEASONS: the held-out season, the run environment the leaderboards are read in.
 COUNT_VALUE_SEASONS <- HOLDOUT_SEASON
+# PA outcomes that are not the result of pitches thrown in the PA (left out of count values).
+NON_PITCH_OUTCOMES <- c("intent_walk", "truncated_pa")
 COUNT_VALUES_PATH <- file.path(PROJECT_ROOT, "data", "count_values.csv")
 COUNT_VALUES <- if (file.exists(COUNT_VALUES_PATH)) {
   with(read.csv(COUNT_VALUES_PATH), setNames(value, count))

@@ -178,3 +178,11 @@ test_that("fetch_player_names keeps accented names through its cache", {
   out <- fetch_player_names("1", path = path)
   expect_equal(out$name, "Christian Vázquez")
 })
+
+test_that("par_lapply matches lapply and surfaces worker errors", {
+  expect_equal(par_lapply(list(a = 1, b = 2, c = 3), function(x) x^2, workers = 2),
+               list(a = 1, b = 4, c = 9))
+  if (.Platform$OS.type != "windows") {
+    expect_error(par_lapply(1:2, function(x) if (x == 2) stop("boom") else x, workers = 2), "boom")
+  }
+})
