@@ -1,10 +1,10 @@
 # Figures for the write-up.
 
-#' Plot the distribution of player framing effects.
-plot_effect_distribution <- function(effects, title = "Framing effects") {
-  ggplot2::ggplot(effects, ggplot2::aes(x = effect)) +
+#' Histogram of a leaderboard's framing runs per 1,000 framing opportunities.
+plot_runs_distribution <- function(board, title) {
+  ggplot2::ggplot(board, ggplot2::aes(x = runs_per_1000)) +
     ggplot2::geom_histogram(bins = 40) +
-    ggplot2::labs(title = title, x = "Random intercept (log-odds)", y = "Players") +
+    ggplot2::labs(title = title, x = "Framing runs per 1,000 border pitches", y = "Player-seasons") +
     ggplot2::theme_minimal()
 }
 

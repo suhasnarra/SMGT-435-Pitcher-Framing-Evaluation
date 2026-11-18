@@ -1,78 +1,66 @@
-# Called-pitch (strike probability) models with crossed pitcher and catcher effects.
-#
-# 1. Additive baseline: a glmer, linear in the standardized CALLED_PITCH_FEATURES.
-# 2. Smooth model, in two stages:
-#    a. mgcv::bam with smooth main effects, separate pairwise interaction surfaces (ti),
-#       and overall pitcher and catcher random intercepts.
-#    b. lme4::glmer on stage a's pitch prediction (as an offset), splitting each player's
-#       effect into an overall part and a pitch-type-specific part. bam stores every
-#       random-effect level as a dense coefficient, so the ~4,400 player x pitch-type
-#       levels made a one-stage fit run past 10 minutes on 60k pitches; lme4 keeps them
-#       sparse.
+# Called-pitch (strike probability) model with crossed pitcher and catcher effects, in two
+# stages:
+#   a. mgcv::bam, one per pitch group (fastball / breaking / offspeed), with smooth main
+#      effects, separate pairwise interaction surfaces (ti), and overall pitcher and catcher
+#      random intercepts. Fit on framing opportunities (filter_border_pitches()) in
+#      TRAIN_SEASONS only.
+#   b. lme4::glmer on stage a's pitch prediction (as an offset), splitting each player's
+#      effect into an overall part and a pitch-type-specific part. bam stores every
+#      random-effect level as a dense coefficient, so the ~4,400 player x pitch-type
+#      levels made a one-stage fit run past 10 minutes on 60k pitches; lme4 keeps them
+#      sparse.
 
-# ---- Additive baseline (glmer) -------------------------------------------------------
-
-#' Build the baseline formula: fixed effects for the called-pitch features,
-#' crossed random intercepts for pitcher and catcher.
-framing_formula <- function(features = CALLED_PITCH_FEATURES) {
-  stats::as.formula(paste(
-    "is_strike ~", paste(features, collapse = " + "),
-    "+ (1 | pitcher) + (1 | catcher)"
-  ))
-}
-
-#' Fit the crossed random-effects logistic model. Features should be standardized first
-#' (standardize_features()): the trajectory terms differ in scale by orders of magnitude.
-#' nAGQ = 0 estimates the fixed effects inside the penalized IRLS step instead of by the
-#' optimizer: with the full 21-feature HW2 set, the Laplace fit (nAGQ = 1) ran past bobyqa's
-#' evaluation limit on a 60k-pitch sample (6 min), while nAGQ = 0 converged in seconds with fixed
-#' effects and variance components within ~1% of it.
-fit_framing_model <- function(pitches, formula = framing_formula(), nAGQ = 0) {
-  lme4::glmer(formula, data = pitches, family = stats::binomial(), nAGQ = nAGQ,
-              control = lme4::glmerControl(optimizer = "bobyqa", optCtrl = list(maxfun = 1e5)))
-}
-
-# ---- Smooth model with interactions and pitch-type effects (mgcv::bam) ---------------
+# ---- Stage a: smooth pitch model (mgcv::bam) -------------------------------------------
 
 #' Add the grouping and contrast factors the smooth model needs:
 #'   pitcher_type, catcher_type  player x pitch-type groups for pitch-type-specific effects
+#'   hand_side                   pitcher hand x batter side (LL, RL, LR, RR)
 #'   *_diff                      ordered factors: a by= smooth on an ordered factor fits one
 #'                               difference surface per level against the first level
-#'                               (0 balls, 0 strikes, four-seam fastball)
-prepare_gam_data <- function(pitches) {
+#'                               (0 balls, 0 strikes, not 3-0, the group's first pitch type)
+#' `pitch_types` fixes the pitch-type levels, so data predicted on (e.g. a holdout season
+#' missing one type) is coded the same way as the data the model was fit on.
+prepare_gam_data <- function(pitches, pitch_types = levels(droplevels(pitches$pitch_type))) {
   pitches |>
     dplyr::mutate(
       pitcher = droplevels(pitcher),
       catcher = droplevels(catcher),
-      pitch_type = droplevels(pitch_type),
+      pitch_type = factor(as.character(pitch_type), levels = pitch_types),
       pitcher_type = droplevels(interaction(pitcher, pitch_type, sep = ":")),
       catcher_type = droplevels(interaction(catcher, pitch_type, sep = ":")),
-      pitch_type_diff = factor(pitch_type, levels = levels(pitch_type), ordered = TRUE),
+      hand_side = interaction(pitch_hand, bat_side, sep = ""),
+      pitch_type_diff = factor(pitch_type, levels = pitch_types, ordered = TRUE),
       balls_diff = factor(balls, levels = 0:3, ordered = TRUE),
-      strikes_diff = factor(strikes, levels = 0:2, ordered = TRUE)
+      strikes_diff = factor(strikes, levels = 0:2, ordered = TRUE),
+      is_30_diff = factor(is_30, levels = 0:1, ordered = TRUE)
     )
 }
 
 #' Smooth model formula (link scale = log-odds of a called strike):
 #'   location   one strike-zone surface per batter side, plus difference surfaces by
-#'              balls, strikes (the zone grows at 3-0 and shrinks at 0-2), and pitch type
+#'              balls, strikes (the zone grows at 3-0 and shrinks at 0-2), the 3-0 count
+#'              (is_30: the count factor already has a 3-0 level, so the flag enters as a
+#'              zone-shape difference, not a second intercept; low rank, since only ~100
+#'              breaking and ~45 offspeed border pitches a season are thrown 3-0), and pitch type
 #'   pitch      a smooth main effect for each characteristic
 #'   pairwise   interactions with a physical reason, fit without their main effects (ti):
-#'              height x induced vertical break, height x speed, plate_x x horizontal break
-#'              (by batter side, since break toward or away from the batter flips with side)
+#'              height x induced vertical break, height x speed, plate_x x arm-side break
+#'              (by pitcher hand x batter side: whether arm-side break moves toward or away
+#'              from the batter, and toward which edge of the zone, depends on both)
 #'   players    s(..., bs = "re") overall pitcher and catcher random intercepts, so the
 #'              smooths are not credited with what a player does (pitch-type-specific
 #'              player effects are added in stage b, fit_player_type_effects())
 framing_gam_formula <- function() {
-  is_strike ~ bat_side + count + pitch_type + outs +
+  is_strike ~ bat_side + pitch_hand + count + pitch_type + outs +
     te(plate_x, zone_z, by = bat_side, k = c(10, 8)) +
     te(plate_x, zone_z, by = balls_diff, k = c(5, 5)) +
     te(plate_x, zone_z, by = strikes_diff, k = c(5, 5)) +
+    te(plate_x, zone_z, by = is_30_diff, k = c(3, 3)) +
     te(plate_x, zone_z, by = pitch_type_diff, k = c(5, 5)) +
-    s(x0) + s(z0) + s(extension) + s(release_speed) + s(ay) +
-    s(ind_vert_break) + s(horiz_break) +
+    s(x0_arm) + s(z0) + s(extension) + s(release_speed) + s(drag) +
+    s(ind_vert_break) + s(horiz_break_arm) +
     ti(zone_z, ind_vert_break) + ti(zone_z, release_speed) +
-    ti(plate_x, horiz_break, by = bat_side) +
+    ti(plate_x, horiz_break_arm, by = hand_side) +
     s(pitcher, bs = "re") + s(catcher, bs = "re")
 }
 
@@ -83,19 +71,45 @@ fit_framing_gam <- function(pitches, formula = framing_gam_formula(), threads = 
             method = "fREML", discrete = TRUE, nthreads = threads)
 }
 
-#' Random effects of one s(..., bs = "re") term (e.g. "pitcher", "catcher_type"), by level.
-extract_gam_effects <- function(model, term) {
-  b <- stats::coef(model)
-  idx <- grep(paste0("^s\\(", term, "\\)\\."), names(b))
-  data.frame(level = levels(model$model[[term]]), effect = unname(b[idx]), row.names = NULL)
+#' Fit one smooth model per pitch group; returns a named list of bam fits.
+fit_framing_gams <- function(pitches, ...) {
+  groups <- levels(droplevels(pitches$pitch_group))
+  stats::setNames(lapply(groups, function(g) {
+    fit_framing_gam(pitches[pitches$pitch_group == g, ], ...)
+  }), groups)
 }
 
+#' Pitch-type levels a smooth model was fit with.
+gam_pitch_types <- function(model) levels(model$model$pitch_type)
+
+#' Each pitch's strike log-odds from its pitch group's smooth model, without the player
+#' terms: what the pitch itself (location, count, characteristics) is worth. Works on
+#' pitches the models were not fit on; their pitchers and catchers need not be in the fit.
+predict_pitch_log_odds <- function(gams, pitches) {
+  out <- rep(NA_real_, nrow(pitches))
+  for (g in names(gams)) {
+    rows <- which(pitches$pitch_group == g)
+    if (!length(rows)) next
+    m <- gams[[g]]
+    data <- prepare_gam_data(pitches[rows, ], gam_pitch_types(m))
+    # Player terms are excluded, but predict() still builds them: use a fitted level.
+    data$pitcher <- factor(levels(m$model$pitcher)[1], levels = levels(m$model$pitcher))
+    data$catcher <- factor(levels(m$model$catcher)[1], levels = levels(m$model$catcher))
+    out[rows] <- as.numeric(stats::predict(m, newdata = data, type = "link",
+                                           exclude = c("s(pitcher)", "s(catcher)")))
+  }
+  out
+}
+
+# ---- Stage b: player effects (lme4::glmer) ---------------------------------------------
+
 #' Stage b: split player effects into overall and pitch-type-specific parts. The offset
-#' is the smooth model's log-odds for each pitch without its player terms, so these random
-#' effects measure what pitchers and catchers add beyond the pitch itself.
-fit_player_type_effects <- function(gam_model, pitches, data = prepare_gam_data(pitches)) {
-  data$pitch_log_odds <- as.numeric(stats::predict(
-    gam_model, newdata = data, type = "link", exclude = c("s(pitcher)", "s(catcher)")))
+#' (pitch_log_odds, from predict_pitch_log_odds()) is the smooth models' log-odds for each
+#' pitch without player terms, so these random effects measure what pitchers and catchers
+#' add beyond the pitch itself. Fit once per season for the leaderboards.
+fit_player_type_effects <- function(pitches, pitch_log_odds) {
+  data <- prepare_gam_data(pitches)
+  data$pitch_log_odds <- pitch_log_odds
   lme4::glmer(is_strike ~ 1 + offset(pitch_log_odds) + (1 | pitcher) + (1 | pitcher_type) +
                 (1 | catcher) + (1 | catcher_type),
               data = data, family = stats::binomial(), nAGQ = 0,
@@ -112,6 +126,7 @@ player_variance_components <- function(model) {
 #' Effect of a pitch characteristic: the change in log-odds and strike probability when
 #' `feature` is set to its population mean and everything else stays as pitched. With
 #' interactions, this includes the feature's main effect and every interaction it is in.
+#' Fit per pitch group, so the mean is the group's mean (e.g. an average fastball's speed).
 mean_substitution_effect <- function(model, pitches, feature, data = prepare_gam_data(pitches)) {
   counterfactual <- data
   counterfactual[[feature]] <- mean(data[[feature]])
@@ -120,4 +135,49 @@ mean_substitution_effect <- function(model, pitches, feature, data = prepare_gam
   data.frame(feature = feature,
              delta_log_odds = unname(eta - eta_cf),
              delta_prob = unname(stats::plogis(eta) - stats::plogis(eta_cf)))
+}
+
+#' Share of each characteristic's variance explained (linear R^2) by the other
+#' characteristics. A high value means setting it to its mean while holding the others fixed
+#' describes a pitch that does not occur, so its mean_substitution_effect() is extrapolation.
+characteristic_collinearity <- function(pitches, features = GAM_CHARACTERISTICS) {
+  x <- as.data.frame(pitches[features])
+  data.frame(feature = features, r2_on_others = vapply(features, function(f) {
+    summary(stats::lm(stats::reformulate(setdiff(features, f), f), data = x))$r.squared
+  }, numeric(1)), row.names = NULL)
+}
+
+# ---- Out-of-sample checks ------------------------------------------------------------
+
+#' Predictive accuracy of strike probabilities p for outcomes y: log loss, Brier score,
+#' and AUC (Mann-Whitney form: the chance a random strike outranks a random ball).
+classification_metrics <- function(y, p) {
+  r <- rank(p)
+  n1 <- as.numeric(sum(y == 1)); n0 <- as.numeric(sum(y == 0))  # n1 * n0 overflows integers
+  data.frame(n = length(y),
+             log_loss = -mean(y * log(p) + (1 - y) * log(1 - p)),
+             brier = mean((y - p)^2),
+             auc = (sum(r[y == 1]) - n1 * (n1 + 1) / 2) / (n1 * n0))
+}
+
+#' Calibration in the large: the intercept that, added to log-odds `eta`, makes the mean
+#' predicted strike probability match outcomes `y`. The called zone drifts between seasons
+#' (it narrowed in 2025 and 2026), so a held-out season's level is off even when the model
+#' ranks pitches well; recalibrating separates that drift from what the model gets wrong.
+recalibrate_intercept <- function(y, eta) {
+  unname(stats::coef(stats::glm(y ~ 1 + offset(eta), family = stats::binomial()))[1])
+}
+
+#' Add a fitted stage b model's intercept and player effects to pitch log-odds: the sum of
+#' each pitch's pitcher, pitcher x type, catcher, and catcher x type random effects (0 for
+#' players the model has not seen). Predicts a held-out season with training-season effects.
+add_player_effects <- function(model, pitches, pitch_log_odds) {
+  data <- prepare_gam_data(pitches)
+  re <- lme4::ranef(model)
+  total <- pitch_log_odds + unname(lme4::fixef(model)[1])
+  for (group in c("pitcher", "pitcher_type", "catcher", "catcher_type")) {
+    effect <- re[[group]][["(Intercept)"]][match(as.character(data[[group]]), rownames(re[[group]]))]
+    total <- total + ifelse(is.na(effect), 0, effect)
+  }
+  total
 }

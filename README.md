@@ -4,43 +4,47 @@ Class project for SMGT 435 (Baseball Analytics).
 
 **Research question:** Can a pitcher improve framing, or is framing an artifact of innate pitch characteristics (e.g., pitch type) that are difficult to change?
 
-**Approach:** A crossed random-effects model credits pitchers and catchers with whole or partial responsibility for pitch characteristics, then decomposes framing runs by characteristic.
+## Data
+Statcast 2021-2026 via `sabRmetrics` (GitHub: saberpowers/sabRmetrics). Models are fit on 2021-2025; 2026 is held out.
 
-**Called-pitch model features** (`CALLED_PITCH_FEATURES`): one feature per degree of freedom of the pitch's flight, so any one can be set to its population mean while the rest stay fixed and still describe a realistic pitch: release point (`x0, z0, extension`), `release_speed`, drag (`ay`), induced vertical and horizontal break, and location (`plate_x`, height in half-zones `zone_z`, distance outside the zone `zone_dist`) with `bat_side`; plus `balls, strikes, outs`. Horizontal quantities are signed (catcher's view), since the called zone depends on batter side. The other HW2 `xgb_features` (`vx0, vy0, vz0, ax, az, plate_z, vaa, haa`) are still computed in cleaning but left out of the model because these features determine them (R^2 up to 0.9997).
+- **Framing opportunities:** called pitches within 3 in of the zone edge, inside or out (`BORDER_BAND_FT`, `filter_border_pitches()`).
+- **Zone:** top and bottom from Statcast; side edges (plate half-width plus a ball radius) and the derived `zone_z`, `zone_edge_dist` computed here.
+- **Outcome:** the umpire's initial call. From 2026, ABS challenges can overturn a call and Statcast records the final call, so challenges are read from the MLB Stats API play-by-play feed (`fetch_abs_challenges()`) and overturned calls flipped back (`add_initial_call()`).
+- **2026 definitions:** Statcast measures `plate_x`/`plate_z` at the middle of the plate and reports the fixed ABS zone (27%-53.5% of batter height). `restate_plate_depth()` and `restate_abs_zone()` return 2026 to the 2021-2025 basis (front of plate; each batter's latest pre-ABS stance zone, or a height-based map for new batters).
 
-**Models** (`R/03_model.R`):
-1. *Additive baseline*: glmer linear in the standardized features, crossed pitcher and catcher intercepts.
-2. *Smooth model*, two stages. (a) `mgcv::bam`: a strike-zone surface per batter side, difference surfaces by balls, strikes, and pitch type; smooth main effects for each characteristic; pairwise interaction surfaces (`ti`) for height x induced vertical break, height x speed, and plate_x x horizontal break by batter side; pitcher and catcher random intercepts. (b) `lme4::glmer` on stage (a)'s pitch log-odds as an offset, splitting pitcher and catcher effects into overall and pitch-type-specific parts. Each characteristic's effect is measured by setting it to its population mean (`mean_substitution_effect()`), which includes its interactions.
+## Model (`R/03_model.R`)
+1. **Pitch model:** `mgcv::bam` per pitch group (fastball FF/SI/FC, breaking SL/ST/CU, offspeed CH/FS). Zone surface per batter side; zone-shape differences by balls, strikes, 3-0 (`is_30`), and pitch type; smooths of each characteristic in `GAM_CHARACTERISTICS` (arm-side release and break with `pitch_hand`, drag coefficient `ay / vy0^2`); interactions height x induced vertical break, height x speed, plate_x x arm-side break by hand x side; pitcher and catcher random intercepts.
+2. **Player effects:** `lme4::glmer` with the pitch model's log-odds (player terms excluded) as an offset; random effects for pitcher, pitcher x pitch type, catcher, catcher x pitch type. Fit pooled over 2021-2025 and once per season for leaderboards.
+3. **Framing runs:** each player's effect on strike probability, times the count's strike run value (`data/count_values.csv`).
 
-**Data:** Statcast pitch-level data from Baseball Savant via the `sabRmetrics` R package (GitHub: saberpowers/sabRmetrics), downloaded in parallel.
+## Outputs (`output/tables/`)
+- `leaderboard_{catcher,pitcher,catcher_type,pitcher_type}.csv`, `leaderboard_{catcher,pitcher}_career.csv`: framing runs (positive = runs saved) and runs per 1,000 opportunities.
+- `leaderboard_stability.csv`: year-to-year correlation of runs per 1,000.
+- `holdout_metrics.csv`: log loss, Brier, AUC on 2021-2025 vs. 2026, with and without player effects, raw and with the intercept recalibrated to 2026.
+- `characteristic_effects.csv`: effect of setting each characteristic to its pitch group's mean, with its R^2 on the other characteristics.
+- `player_variance_components.csv`, `framing_opportunities.csv`, `stance_zone_reference_2026.csv`.
+- `savant_agreement.csv`, `savant_comparison_{catcher,pitcher}.csv`: agreement with Baseball Savant's framing leaderboards.
 
 ## Structure
 ```
 R/
-  00_constants.R      global constants (paths, seasons, pitch characteristics, run values)
-  01_data_acquire.R   parallel Statcast download (sabRmetrics), cached to data/raw
-  02_data_clean.R     filter called pitches; zone location, trajectory features, count, pitch-type families
-  03_model.R          additive glmer baseline; smooth bam + player x pitch-type glmer
-  04_decompose.R      convert effects to framing runs via count values
+  00_constants.R      constants (paths, seasons, pitch groups, zone, ABS)
+  01_data_acquire.R   Statcast download; ABS challenges from the MLB Stats API
+  02_data_clean.R     called pitches, initial call, 2026 restatement, zone and trajectory features
+  03_model.R          pitch model (bam) and player effects (glmer); holdout metrics
+  04_decompose.R      framing runs, leaderboards, player names
   05_visualize.R      figures
+  06_validate.R       comparison with Savant
 scripts/
-  install_packages.R  install missing dependencies
-  run_pipeline.R      end-to-end pipeline
-  compute_count_values.R  count values -> data/count_values.csv (loaded by 00_constants.R)
-tests/
-  testthat.R          test runner
-  testthat/           unit tests for R/ functions
-data/raw/, data/processed/   (contents not tracked)
-output/figures/, output/tables/, output/models/
-docs/                 proposal and write-ups
+  install_packages.R, compute_count_values.R, run_pipeline.R, compare_savant.R
+tests/testthat/       unit tests
 ```
 
 ## Usage
-Run from the project root (or open the `.Rproj` in RStudio):
+Run from the project root:
 ```
 Rscript scripts/install_packages.R
 Rscript tests/testthat.R
 Rscript scripts/run_pipeline.R
+Rscript scripts/compare_savant.R
 ```
-
-All code is written in R as functions or global constants, and tested before pushing.
