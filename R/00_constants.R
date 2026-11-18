@@ -121,7 +121,9 @@ MIN_STANCE_ZONE_PITCHES <- 50
 PLAYER_NAMES_PATH <- file.path(PROJECT_ROOT, "data", "player_names.csv")
 
 # Count value v(c) by "balls-strikes" count (batter's runs), incl. PA-ending counts
-# ("4-x" = walk, "x-3" = strikeout). Built by scripts/compute_count_values.R.
+# ("4-x" = walk, "x-3" = strikeout). Built by scripts/compute_count_values.R from
+# COUNT_VALUE_SEASONS: the held-out season, the run environment the leaderboards are read in.
+COUNT_VALUE_SEASONS <- HOLDOUT_SEASON
 COUNT_VALUES_PATH <- file.path(PROJECT_ROOT, "data", "count_values.csv")
 COUNT_VALUES <- if (file.exists(COUNT_VALUES_PATH)) {
   with(read.csv(COUNT_VALUES_PATH), setNames(value, count))

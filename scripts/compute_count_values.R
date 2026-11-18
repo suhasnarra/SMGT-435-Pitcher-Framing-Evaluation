@@ -1,7 +1,8 @@
 # Count value (SMGT 435 notes, sec. 4.2): v(c) is the average linear weight of the plate
 # appearance (PA) outcome over PAs that pass through count c. Four-ball counts take the
 # walk's linear weight and three-strike counts the strikeout's. Values are from the batter's
-# side (runs). Writes data/count_values.csv, which R/00_constants.R loads as COUNT_VALUES.
+# side (runs), from COUNT_VALUE_SEASONS. Writes data/count_values.csv, which
+# R/00_constants.R loads as COUNT_VALUES.
 # Run from the project root: Rscript scripts/compute_count_values.R
 
 # PA outcomes that are not the result of pitches thrown in the PA.
@@ -52,7 +53,7 @@ count_values <- function(pitches) {
 
 if (sys.nframe() == 0L) {
   for (f in sort(list.files("R", pattern = "\\.R$", full.names = TRUE))) source(f)
-  cv <- count_values(fetch_statcast_seasons(SEASONS))
+  cv <- count_values(fetch_statcast_seasons(COUNT_VALUE_SEASONS))
   print(cv, digits = 3)
   readr::write_csv(cv, COUNT_VALUES_PATH)
 }
