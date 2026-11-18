@@ -150,10 +150,20 @@ run_pipeline <- function() {
   })) |> dplyr::bind_rows()
   readr::write_csv(characteristic_effects, file.path(DIR_TABLES, "characteristic_effects.csv"))
 
+  # Figures for the write-up.
   save_figure(plot_runs_distribution(boards$pitcher,
                                      sprintf("Pitcher framing runs per 1,000 opportunities (%d+ per season)",
                                              MIN_FRAMING_OPPS)),
               "pitcher_framing_runs.png")
+  save_figure(plot_leaderboard_extremes(boards$catcher_career, "Catcher framing runs, 2021-2026"),
+              "catcher_leaderboard.png", height = 6)
+  save_figure(plot_leaderboard_extremes(boards$pitcher_career, "Pitcher framing runs, 2021-2026"),
+              "pitcher_leaderboard.png", height = 6)
+  save_figure(plot_stability(boards$catcher, boards$pitcher), "stability.png", width = 9, height = 4.5)
+  save_figure(plot_variance_components(player_variance_components(type_model)),
+              "variance_components.png", height = 3)
+  save_figure(plot_characteristic_effects(characteristic_effects), "characteristic_effects.png",
+              width = 10, height = 4.5)
   invisible(boards)
 }
 
@@ -180,5 +190,10 @@ run_savant_comparison <- function(download = FALSE) {
   }
   agreement <- dplyr::bind_rows(agreement, .id = "player")
   readr::write_csv(agreement, file.path(DIR_TABLES, "savant_agreement.csv"))
+  comparisons <- dplyr::bind_rows(lapply(c(Catchers = "catcher", Pitchers = "pitcher"), function(type) {
+    path <- file.path(DIR_TABLES, sprintf("savant_comparison_%s.csv", type))
+    if (file.exists(path)) readr::read_csv(path, col_types = readr::cols(player_id = "c"), progress = FALSE)
+  }), .id = "player")
+  if (nrow(comparisons)) save_figure(plot_savant_agreement(comparisons), "savant_agreement.png", width = 9, height = 4.5)
   agreement
 }
