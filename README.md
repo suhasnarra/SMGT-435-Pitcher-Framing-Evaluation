@@ -25,6 +25,8 @@ Statcast 2021-2026 via `sabRmetrics` (GitHub: saberpowers/sabRmetrics). Models a
 - `player_variance_components.csv`, `framing_opportunities.csv`, `stance_zone_reference_2026.csv`.
 - `savant_agreement.csv`, `savant_comparison_{catcher,pitcher}.csv`: agreement with Baseball Savant's framing leaderboards.
 
+Figures (`output/figures/`): `catcher_leaderboard.png`, `pitcher_leaderboard.png` (career top and bottom 10), `pitcher_framing_runs.png` (distribution), `stability.png` (season t vs. t + 1), `variance_components.png`, `characteristic_effects.png`, `savant_agreement.png`.
+
 ## Structure
 ```
 R/

@@ -186,3 +186,22 @@ test_that("par_lapply matches lapply and surfaces worker errors", {
     expect_error(par_lapply(1:2, function(x) if (x == 2) stop("boom") else x, workers = 2), "boom")
   }
 })
+
+test_that("write-up figures build on toy tables", {
+  set.seed(5)
+  board <- data.frame(player_id = as.character(rep(1:30, 2)), name = paste("Player", rep(1:30, 2)),
+                      season = rep(2024:2025, each = 30), n_pitches = 300,
+                      framing_runs = rnorm(60), runs_per_1000 = rnorm(60))
+  effects <- expand.grid(pitch_group = c("fastball", "breaking", "offspeed"), feature = GAM_CHARACTERISTICS,
+                         stringsAsFactors = FALSE)
+  effects$mean_abs_delta_runs <- runif(nrow(effects), 0, 0.05)
+  components <- data.frame(term = c("pitcher_type", "pitcher", "catcher_type", "catcher"),
+                           sd = 0.1, share_of_variance = c(0.25, 0.28, 0.06, 0.41))
+  comparisons <- data.frame(player = rep(c("Catchers", "Pitchers"), each = 20),
+                            framing_runs = rnorm(40), savant_runs = rnorm(40))
+  plots <- list(plot_runs_distribution(board, "t"), plot_leaderboard_extremes(board, "t", n = 5),
+                plot_stability(board, board), plot_variance_components(components),
+                plot_characteristic_effects(effects), plot_savant_agreement(comparisons))
+  for (p in plots) expect_s3_class(ggplot2::ggplot_build(p), "ggplot_built")
+  expect_equal(nrow(season_pairs(board)), 30)
+})
