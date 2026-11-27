@@ -1,0 +1,88 @@
+---
+title: "Can Pitchers Frame? Separating Skill from Stuff on Borderline Called Pitches"
+subtitle: "SMGT 435 Project Abstract"
+author: "Suhas Narra"
+format:
+  pdf:
+    documentclass: article
+    fontsize: 10.5pt
+    geometry:
+      - margin=0.6in
+    linestretch: 1.05
+    colorlinks: true
+    fig-pos: "H"
+execute:
+  echo: false
+---
+
+## The question
+
+We want to identify whether/how a pitcher can improve framing, or if framing is an artifact of innate pitch characteristics that are difficult to change. Essentially, we are trying to account for the pitcher's impact on framing. Currently, framing credit is given entirely to the catcher. Catcher glove placement matters, but to “deceive” an umpire, the pitch's characteristics also matter. Through this work, teams would better understand where runs saved via framing are generated. This understanding would improve player evaluation in free agency and prospect scouting for both catchers and pitchers. Additionally, teams may identify specific areas for improvement for their rostered pitchers and prospects, helping them improve pitch characteristics and framing chances. 
+
+
+## Data and approach
+
+We pulled every pitch from 2021 through 2026 from Statcast and kept only called pitches within
+3 inches of the zone edge. These are the pitches where the umpire has a non-obvious decision to make. This
+leaves about 590,000 framing opportunities in 2021–2025 (the training set) and another 124,000 in
+2026, which were held out for testing and evaluation.
+
+Two 2026 wrinkles needed handling:
+
+- With the ABS challenge system, Statcast records the final call by default. We opted instead to use the pre-challenge call to better reflect umpire behaviors.
+- Statcast changed how it measures the plate location and zone in 2026, so we restated 2026 onto the 2021–2025 basis. This allowed for our model to translate between data collection practices.
+
+The modeling has two layers:
+
+1. **Predicted Strike Model:** A logistic model (a GAM, fit separately for fastballs, breaking
+   balls, and offspeed) predicts the strike probability from location, batter handedness, count,
+   and the pitch's physical traits: velocity, induced vertical and horizontal break, release
+   height and side, extension, and drag. Because the traits are in this model, anything a pitcher
+   gets from his stuff is credited to the stuff, not to him.
+2. **Player Ability Model:** On top of that baseline, a mixed model estimates random effects for
+   the pitcher, the catcher, pitcher × pitch type, and catcher × pitch type. Each player's
+   effect on strike probability is converted to runs using the run value of a strike in each count.
+
+## Initial results
+
+At a high level, the model works and agrees with the industry standard. It predicts the 2026 holdout as well as
+it fits the training years (AUC $\approx$ 0.90), and the catcher framing runs line up very closely with
+Savant's (r = 0.95 across all catcher-seasons). The leaderboard also passes the sniff-test: Patrick
+Bailey, Jose Trevino, and Cal Raleigh all rank at the top of the catcher runs-saved leaderboard. Our pitcher rankings track Savant more loosely (r = 0.76). This tracking is expected because Savant does not strip
+out pitch traits the way our model does.
+
+Overall, we have found that pitchers significantly impact framing. In the player-effect model, the pitcher and pitcher × pitch-type terms together account for about 53% of the player-level variance in called strikes, versus about 47%
+for the catcher terms. On a pitch level, the pitcher has just as much of an effect as the catcher. However, the pitcher throws far fewer pitches than the catcher so the pitcher season-long impact is small (season SD $\approx$ 0.8 runs, vs.
+$\approx$ 4.6 for catchers).
+
+::: {#fig-results layout="[[54,-2,44]]" layout-valign="center"}
+
+![Year-to-year stability: catchers repeat their framing much more than pitchers, but pitchers still show a real signal.](../output/figures/stability.png){#fig-stability}
+
+![Career pitcher framing runs: the top and bottom 10 pitchers.](../output/figures/pitcher_leaderboard.png){#fig-leaderboard}
+
+Pitcher framing, 2021–2026.
+:::
+
+Even though pitchers heavily impact framing, long-term stability falls short of catchers. Figure 1a shows that
+year-over-year, catcher framing rate correlates at r = 0.50; pitcher framing rate only correlates at
+r = 0.30. While this correlation indicates some signal, pitcher framing is largely noise.
+
+Furthermore, framing is specific to pitch type. The pitcher leaders from 2021-2026 (Figure 1b; Gallen +13.9 runs, Gausman +11.1, Snell, Webb, Nola) and the clear trailer (Framber Valdez, −18.4) are interesting less for the totals than for
+where the runs come from: about 9.7 of Gallen's runs come from his four-seamer, and about 12.3 of
+Valdez's losses come from his sinker. That pitch-level distinction points toward something about how a specific
+pitch looks to the umpire. However, the stuff traits we control for only move the needle by about
+1–2 runs per 1,000 pitches each (velocity and arm-side run matter most), compared with 34–50 for
+location. Therefore the pitch-level pitcher effect is not just raw velocity or movement in disguise. There is a significant framing effect caused by the pitcher himself which is not captured by stuff.
+
+## Next Steps
+
+- **Directly test whether pitchers can change their framing:** Find pitchers whose stuff changed meaningfully
+  between seasons (new arm slot, added velocity, reshaped pitch) and check whether their framing
+  effect moved with it, compared with pitchers whose stuff stayed put. This is the heart of the
+  "can a pitcher improve" question.
+- **Evaluate pitch-type stability:** Repeat the year-to-year analysis at the pitcher × pitch-type level and
+  apply shrinkage based on sample size, so a player with 150 borderline sinkers isn't over-read.
+- **ABS sanity check:** In 2026, see whether pitchers with large framing effects are the ones whose
+  borderline strikes get challenged and overturned most often, which would be a good external check
+  that the effect is real and a preview of how much framing value ABS erases.
