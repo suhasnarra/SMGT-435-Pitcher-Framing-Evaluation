@@ -27,6 +27,21 @@ Statcast 2021-2026 via `sabRmetrics` (GitHub: saberpowers/sabRmetrics). Models a
 
 Figures (`output/figures/`): `catcher_leaderboard.png`, `pitcher_leaderboard.png` (career top and bottom 10), `pitcher_framing_runs.png` (distribution), `stability.png` (season t vs. t + 1), `variance_components.png`, `characteristic_effects.png`, `savant_agreement.png`.
 
+## Presentation deck (`scripts/deck/`, `output/deck/`)
+Tables and figures behind the slides. Run after the main pipeline:
+```
+bash scripts/deck/run_deck.sh
+```
+- `deck_01_border_analysis.R`: strike-probability surfaces (by count; four-seamer vs sinker), pitcher traits, top/bottom-20 strikes above expected.
+- `deck_02_edge_calibration.R`: called-strike rate vs the stage-1 expectation by zone edge (arm side, glove side, top, bottom).
+- `deck_03_stuff_runs.R`: 2026 **stuff runs**: each pitch re-predicted with its seven traits set to its pitch type's 2021-25 average, times the count's run value, centered so 0 is the average 2026 pitch of that type.
+- `deck_04_valdez_2026.R`: Framber Valdez's 2026 stuff runs by trait, pitch type, and zone edge.
+- `deck_05_tables.py`: 2026 table of latent talent (season leaderboard) plus stuff runs; Savant check.
+- `deck_06_method_charts.py`, `deck_07_two_source_charts.py`: figures in `output/deck/figures/`.
+- `deck_slides.py`, `deck_08_slides_results.py`: Google Slides API requests for the results slides.
+
+Pitcher framing = stuff runs + latent talent runs (the pitcher and pitcher x pitch-type random effects).
+
 ## Structure
 ```
 R/

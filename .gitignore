@@ -11,3 +11,10 @@ data/processed/*
 output/models/*
 !output/models/.gitkeep
 *.rds
+
+# Deck intermediates too large to track (regenerate with scripts/deck/run_deck.sh)
+output/deck/focus_pitches.csv
+output/deck/strike_surface.csv
+output/deck/surface_ff_si.csv
+output/deck/pitcher_type_traits.csv
+__pycache__/
