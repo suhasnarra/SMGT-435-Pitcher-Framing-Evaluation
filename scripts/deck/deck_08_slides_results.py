@@ -96,7 +96,7 @@ R += relist("sl_cs_l2", [
     "Arm-side run only +0.10; velocity -0.21",
 ], 11)
 R += retext("sl_cs_c2", "His movement is not the problem: his release helps. The loss is latent talent.", 12, "#000000", True)
-R += retext("sl_cs_src", "2026 border pitches (n = 522). Each trait set alone to the 2021-25 average for its pitch type; the 2026 baseline bar "
+R += retext("sl_cs_src", "2026 border pitches (n = 522). All 7 traits set to the 2021-25 average for the pitch type, split by each trait's share of the log-odds change; the 2026 baseline bar "
             "re-centers on the average 2026 pitch of each type; release side and arm angle confirmed against raw Statcast release_pos_x and arm_angle.", 8)
 
 # 10. Valdez: where talent costs him.
