@@ -167,7 +167,7 @@ def eq(name, lines, size=17, w=9.0, gap=0.62):
 plt.rcParams["mathtext.fontset"] = "cm"
 eq("eq_stage_a.png", [
     r"$y_i \sim \mathrm{Bernoulli}(p_i),\quad \mathrm{logit}\,p_i=\eta_i^{\,\mathrm{pitch}}+u_{P(i)}+u_{C(i)}$",
-    r"$\eta_i^{\,\mathrm{pitch}}=\beta_0+\mathbf{x}_i^{\top}\beta+f_{s(i)}(x_i,z_i)+\sum_{k}f_{k}(x_i,z_i)\,\mathbb{1}[\mathrm{count}_k]+\sum_{j=1}^{7} g_j(\theta_{ij})+\sum_m h_m(\cdot,\cdot)$",
+    r"$\eta_i^{\,\mathrm{pitch}}=\beta_0+\mathbf{w}_i^{\top}\beta+f_{s(i)}(x_i,z_i)+\sum_{k}f_{k}(x_i,z_i)\,\mathbb{1}[\mathrm{count}_k]+\sum_{j=1}^{7} g_j(\theta_{ij})+\sum_m h_m(\cdot,\cdot)$",
     r"$\theta_i=$ (velocity, IVB, arm-side break, release height, release side, extension, drag);   one fit per pitch group $G$",
 ], size=15, w=10.5)
 eq("eq_stage_b.png", [
