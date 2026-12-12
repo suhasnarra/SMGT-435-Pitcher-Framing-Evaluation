@@ -214,3 +214,60 @@ plot_edges <- function(pitch_parts, league) {
     ggplot2::scale_fill_manual(values = COL, guide = "none") +
     ggplot2::labs(x = NULL, y = NULL) + theme_paper()
 }
+
+#' Facet label with each panel's correlation: "Catchers (r = 0.90, n = 56)".
+facet_r_labels <- function(d, x, y) {
+  r <- vapply(split(d, d$player), function(g) stats::cor(g[[x]], g[[y]]), numeric(1))
+  n <- table(d$player)
+  stats::setNames(sprintf("%ss (r = %.2f, n = %d)", tools::toTitleCase(names(r)), r, as.integer(n[names(r)])), names(r))
+}
+
+#' Our season framing runs against Baseball Savant's for one season, catchers and pitchers.
+plot_savant <- function(cmp_catcher, cmp_pitcher, season) {
+  d <- rbind(cbind(player = "catcher", cmp_catcher[cmp_catcher$season == season, c("framing_runs", "savant_runs")]),
+             cbind(player = "pitcher", cmp_pitcher[cmp_pitcher$season == season, c("framing_runs", "savant_runs")]))
+  ggplot2::ggplot(d, ggplot2::aes(savant_runs, framing_runs)) +
+    ggplot2::geom_abline(linetype = "dashed", colour = "grey60") +
+    ggplot2::geom_point(colour = COL[["blue"]], alpha = 0.6, size = 1) +
+    ggplot2::facet_wrap(~player, scales = "free", labeller = ggplot2::as_labeller(facet_r_labels(d, "savant_runs", "framing_runs"))) +
+    ggplot2::labs(x = sprintf("Savant framing runs, %d", season), y = sprintf("Our framing runs, %d", season)) +
+    theme_paper()
+}
+
+#' Runs per 1,000 opportunities in season `to - 1` against `to`, for players in both seasons.
+plot_season_pairs <- function(lb_pitcher, lb_catcher, to) {
+  pair <- function(lb, who) {
+    a <- lb[lb$season == to - 1, c("player_id", "runs_per_1000")]
+    b <- lb[lb$season == to, c("player_id", "runs_per_1000")]
+    m <- merge(a, b, by = "player_id", suffixes = c("_prev", "_now"))
+    cbind(player = rep(who, nrow(m)), m)
+  }
+  d <- rbind(pair(lb_catcher, "catcher"), pair(lb_pitcher, "pitcher"))
+  ggplot2::ggplot(d, ggplot2::aes(runs_per_1000_prev, runs_per_1000_now)) +
+    ggplot2::geom_point(colour = COL[["blue"]], alpha = 0.5, size = 0.9) +
+    ggplot2::geom_smooth(method = "lm", formula = y ~ x, se = FALSE, colour = "black", linewidth = 0.5) +
+    ggplot2::facet_wrap(~player, scales = "free", labeller = ggplot2::as_labeller(facet_r_labels(d, "runs_per_1000_prev", "runs_per_1000_now"))) +
+    ggplot2::labs(x = sprintf("Runs per 1,000, %d", to - 1), y = sprintf("Runs per 1,000, %d", to)) +
+    theme_paper()
+}
+
+#' Spearman-Brown curves: year-to-year r projected over sample size for pitchers and catchers,
+#' from each one's observed r at its median season sample, with the pitcher read off at the
+#' catcher's sample.
+plot_reliability <- function(r, n, max_n = 2000) {
+  grid <- seq(25, max_n, by = 25)
+  d <- rbind(data.frame(player = "Pitcher", n = grid, r = spearman_brown(r[["pitcher"]], n[["pitcher"]], grid)),
+             data.frame(player = "Catcher", n = grid, r = spearman_brown(r[["catcher"]], n[["catcher"]], grid)))
+  pts <- data.frame(player = c("Pitcher", "Catcher", "Pitcher"), n = c(n[["pitcher"]], n[["catcher"]], n[["catcher"]]),
+                    r = c(r[["pitcher"]], r[["catcher"]], spearman_brown(r[["pitcher"]], n[["pitcher"]], n[["catcher"]])))
+  ggplot2::ggplot(d, ggplot2::aes(n, r, colour = player, linetype = player)) +
+    ggplot2::geom_line(linewidth = 0.8) +
+    ggplot2::geom_point(data = pts, size = 2) +
+    ggplot2::annotate("text", x = pts$n[3], y = pts$r[3] + 0.13, label = sprintf("Pitcher at a catcher's\nsample: r = %.2f", pts$r[3]),
+                      colour = COL[["red"]], size = 2.6, hjust = 0.6) +
+    ggplot2::scale_colour_manual(values = c(Pitcher = COL[["blue"]], Catcher = "grey55")) +
+    ggplot2::scale_linetype_manual(values = c(Pitcher = "solid", Catcher = "dashed")) +
+    ggplot2::scale_y_continuous(limits = c(0, 1)) +
+    ggplot2::labs(x = "Framing opportunities per season", y = "Year-to-year correlation", colour = NULL, linetype = NULL) +
+    theme_paper() + ggplot2::theme(legend.position = c(0.75, 0.15))
+}
