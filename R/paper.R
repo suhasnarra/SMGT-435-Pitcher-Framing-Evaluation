@@ -10,14 +10,14 @@ VALDEZ_ID <- "664285"
 TRAIT_FAMILIES <- c(x0_arm = "Release point", z0 = "Release point", extension = "Extension",
                     release_speed = "Velocity and drag", drag = "Velocity and drag",
                     ind_vert_break = "Movement", horiz_break_arm = "Movement")
-DECOMP_LEVELS <- c(unique(TRAIT_FAMILIES), "2026 baseline", "Latent talent")
+DECOMP_LEVELS <- c(unique(TRAIT_FAMILIES), "2026 baseline", "Latent framing talent")
 DECOMP_COLORS <- c("Release point" = "#2A7F75", "Extension" = "#5DB9B0",
                    "Velocity and drag" = "#F28E2B", "Movement" = "#9FD8D1",
-                   "2026 baseline" = "#BDBDBD", "Latent talent" = "#F04B55")
+                   "2026 baseline" = "#BDBDBD", "Latent framing talent" = "#F04B55")
 
 #' Read one pipeline table (output/tables/<name>.csv) or deck table (dir = DIR_DECK).
 read_output <- function(name, dir = DIR_TABLES) {
-  utils::read.csv(file.path(dir, paste0(name, ".csv")), stringsAsFactors = FALSE)
+  utils::read.csv(file.path(dir, paste0(name, ".csv")), stringsAsFactors = FALSE, encoding = "UTF-8")
 }
 
 #' One pitcher-season's framing runs split by pitch type into stuff (by trait family, plus
@@ -38,7 +38,7 @@ pitch_type_decomposition <- function(pitch_parts, stuff_type, talent_type, talen
                           runs = stuff$stuff_runs - stuff$stuff_runs_raw)
   talent <- talent_type[as.character(talent_type$player_id) == player_id & talent_type$season == season &
                           talent_type$pitch_type %in% n$pitch_type, ]
-  talent <- data.frame(pitch_type = c(talent$pitch_type, "Other"), component = "Latent talent",
+  talent <- data.frame(pitch_type = c(talent$pitch_type, "Other"), component = "Latent framing talent",
                        runs = c(talent$framing_runs, talent_total - sum(talent$framing_runs)))
   n$pitch_type <- group(n$pitch_type)
   dplyr::bind_rows(traits, centering, talent) |>
@@ -62,7 +62,7 @@ edge_gap_by_type <- function(pitch_parts, league) {
 #' talent and total runs. Pitch types below the leaderboard's minimum have no talent row (NA).
 decomposition_summary <- function(dec) {
   wide <- dec |>
-    dplyr::mutate(part = ifelse(component == "Latent talent", "talent", "stuff")) |>
+    dplyr::mutate(part = ifelse(component == "Latent framing talent", "talent", "stuff")) |>
     dplyr::summarise(runs = sum(runs), .by = c(pitch_type, n, part)) |>
     tidyr::pivot_wider(names_from = part, values_from = runs) |>
     dplyr::mutate(total = stuff + talent)
@@ -103,4 +103,171 @@ talent_by_season <- function(talent_type, player_id) {
 spearman_brown <- function(r, n0, n) {
   k <- n / n0
   k * r / (1 + (k - 1) * r)
+}
+
+# ---- Deck charts, rebuilt in R with the paper's terms -------------------------------------
+# Paper terms: "pitch characteristics" (deck: stuff) and "latent framing talent" (deck: latent
+# talent). Colors follow scripts/deck/deck_07_two_source_charts.py.
+COL <- c(blue = "#4F7CAC", red = "#F44A53", teal = "#5FB9B3", orange = "#FF8800", grey = "#999999")
+TERM_PC <- "Pitch characteristics"
+TERM_LT <- "Latent framing talent"
+TRAIT_LABELS <- c(x0_arm = "Release side", extension = "Extension", z0 = "Release height",
+                  ind_vert_break = "Sink (low IVB)", horiz_break_arm = "Arm-side run",
+                  drag = "Drag", release_speed = "Velocity")
+EDGE_LABELS <- c(arm = "Arm", glove = "Glove", top = "Top", bottom = "Bottom")
+
+#' Shared minimal theme for the paper's charts.
+theme_paper <- function(base_size = 9) {
+  ggplot2::theme_minimal(base_size = base_size) +
+    ggplot2::theme(panel.grid.minor = ggplot2::element_blank(), legend.position = "bottom",
+                   plot.title = ggplot2::element_text(face = "bold", size = base_size + 1))
+}
+
+#' Season leaderboard ranked by latent framing talent (`framing_runs`): the top and bottom
+#' `n` pitchers, with pitch-characteristic runs stacked on talent and a dot at the total.
+plot_two_sources <- function(lb, n = 8, highlight = VALDEZ_ID) {
+  lb <- lb[order(lb$rank), ]
+  d <- rbind(utils::head(lb, n), utils::tail(lb, n))
+  d$label <- factor(sprintf("%s (#%d)", d$name, d$rank), rev(sprintf("%s (#%d)", d$name, d$rank)))
+  same <- sign(d$stuff_runs) == sign(d$framing_runs)
+  bars <- rbind(
+    data.frame(label = d$label, part = ifelse(d$framing_runs >= 0, "talent_pos", "talent_neg"),
+               xmin = pmin(0, d$framing_runs), xmax = pmax(0, d$framing_runs)),
+    data.frame(label = d$label, part = "pc", xmin = pmin(ifelse(same, d$framing_runs, 0), ifelse(same, d$framing_runs, 0) + d$stuff_runs),
+               xmax = pmax(ifelse(same, d$framing_runs, 0), ifelse(same, d$framing_runs, 0) + d$stuff_runs)))
+  bars$y <- as.numeric(bars$label)
+  fills <- c(talent_pos = COL[["blue"]], talent_neg = COL[["red"]], pc = COL[["teal"]])
+  ggplot2::ggplot(bars) +
+    ggplot2::geom_rect(ggplot2::aes(xmin = xmin, xmax = xmax, ymin = y - 0.32, ymax = y + 0.32, fill = part)) +
+    ggplot2::geom_point(data = d, ggplot2::aes(framing_runs + stuff_runs, as.numeric(label), shape = "Total"), size = 1.6) +
+    ggplot2::geom_vline(xintercept = 0, colour = "grey40") +
+    ggplot2::geom_hline(yintercept = n + 0.5, linetype = "dashed", colour = "grey75") +
+    ggplot2::scale_y_continuous(breaks = seq_along(levels(d$label)), labels = levels(d$label), expand = c(0.01, 0)) +
+    ggplot2::scale_fill_manual(values = fills, breaks = c("talent_pos", "talent_neg", "pc"),
+                               labels = c(paste(TERM_LT, "(+)"), paste(TERM_LT, "(-)"), TERM_PC)) +
+    ggplot2::scale_shape_manual(values = c(Total = 16)) +
+    ggplot2::labs(x = "2026 runs (+ = runs saved)", y = NULL, fill = NULL, shape = NULL) +
+    ggplot2::guides(fill = ggplot2::guide_legend(ncol = 2, order = 1), shape = ggplot2::guide_legend(order = 2)) +
+    theme_paper() + ggplot2::theme(legend.text = ggplot2::element_text(size = 7), legend.box = "horizontal",
+                                   legend.key.size = ggplot2::unit(8, "pt"))
+}
+
+#' Pitch-characteristic runs against latent framing talent runs, one point per pitcher.
+plot_sources_scatter <- function(lb, highlight = VALDEZ_ID) {
+  h <- lb[as.character(lb$player_id) == highlight, ]
+  ggplot2::ggplot(lb, ggplot2::aes(stuff_runs, framing_runs)) +
+    ggplot2::geom_hline(yintercept = 0, colour = "grey85") + ggplot2::geom_vline(xintercept = 0, colour = "grey85") +
+    ggplot2::geom_point(colour = COL[["blue"]], alpha = 0.55, size = 1) +
+    ggplot2::geom_smooth(method = "lm", formula = y ~ x, se = FALSE, colour = "grey50", linetype = "dashed", linewidth = 0.5) +
+    ggplot2::geom_point(data = h, colour = COL[["red"]], size = 2.4) +
+    ggplot2::annotate("text", x = h$stuff_runs, y = h$framing_runs + 0.3, label = h$name, colour = COL[["red"]],
+                      hjust = 1, size = 2.8, fontface = "bold") +
+    ggplot2::annotate("text", x = min(lb$stuff_runs), y = max(lb$framing_runs), hjust = 0, size = 2.8,
+                      label = sprintf("r = %.2f (n = %d)", stats::cor(lb$stuff_runs, lb$framing_runs), nrow(lb))) +
+    ggplot2::labs(x = "2026 pitch characteristic runs", y = paste("2026", tolower(TERM_LT), "runs")) +
+    theme_paper()
+}
+
+#' Waterfall of one pitcher-season: pitch-characteristic runs by trait, the 2026 re-centering,
+#' their total, latent framing talent, and net framing.
+plot_waterfall <- function(pitch_parts, stuff_type, talent, player_id = VALDEZ_ID) {
+  traits <- sort(colSums(pitch_parts[names(TRAIT_LABELS)]), decreasing = TRUE)
+  st <- stuff_type[as.character(stuff_type$player_id) == player_id, ]
+  steps <- c(stats::setNames(traits, TRAIT_LABELS[names(traits)]),
+             "2026 baseline" = sum(st$stuff_runs - st$stuff_runs_raw))
+  pc <- sum(steps)
+  end <- cumsum(steps)
+  d <- data.frame(label = c(names(steps), paste(TERM_PC, "total"), TERM_LT, "Total framing"),
+                  start = c(end - steps, 0, pc, 0), end = c(end, pc, pc + talent, pc + talent),
+                  value = c(steps, pc, talent, pc + talent))
+  d$fill <- ifelse(d$label == TERM_LT, "red", ifelse(d$label == "Total framing", "grey", ifelse(d$value >= 0, "teal", "orange")))
+  d$x <- seq_len(nrow(d))
+  d$label <- factor(d$label, d$label)
+  ggplot2::ggplot(d) +
+    ggplot2::geom_rect(ggplot2::aes(xmin = x - 0.32, xmax = x + 0.32, ymin = pmin(start, end), ymax = pmax(start, end), fill = fill)) +
+    ggplot2::geom_text(ggplot2::aes(x, pmax(start, end) + 0.12, label = sprintf("%+.2f", value),
+                                    colour = value < 0), size = 2.6, fontface = "bold") +
+    ggplot2::geom_hline(yintercept = 0, colour = "grey40") +
+    ggplot2::geom_vline(xintercept = length(steps) + 0.5, linetype = "dashed", colour = "grey75") +
+    ggplot2::scale_fill_manual(values = COL, guide = "none") +
+    ggplot2::scale_colour_manual(values = c(`FALSE` = "black", `TRUE` = COL[["red"]]), guide = "none") +
+    ggplot2::scale_x_continuous(breaks = d$x, labels = levels(d$label)) +
+    ggplot2::labs(x = NULL, y = "2026 framing runs") +
+    theme_paper() + ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 35, hjust = 1), panel.grid.major.x = ggplot2::element_blank())
+}
+
+#' One pitcher's pitch-characteristic runs by zone edge (left) and called-strike rate minus
+#' expectation, net of the league, by edge (right).
+plot_edges <- function(pitch_parts, league) {
+  g <- edge_gap_by_type(transform(pitch_parts, pitch_type = "All"), league)
+  pc <- dplyr::summarise(pitch_parts, value = sum(all), .by = edge)
+  d <- rbind(data.frame(edge = pc$edge, value = pc$value, panel = "Pitch characteristic runs"),
+             data.frame(edge = g$edge, value = g$pts, panel = "Strikes vs expected (pts)"))
+  d$edge <- factor(EDGE_LABELS[d$edge], EDGE_LABELS)
+  d$fill <- ifelse(d$panel == "Pitch characteristic runs", "teal", ifelse(d$value >= 0, "blue", "red"))
+  ggplot2::ggplot(d, ggplot2::aes(edge, value, fill = fill)) +
+    ggplot2::geom_col(width = 0.6) + ggplot2::geom_hline(yintercept = 0, colour = "grey40") +
+    ggplot2::geom_text(ggplot2::aes(label = ifelse(panel == "Strikes vs expected (pts)", sprintf("%+.0f", value), sprintf("%+.2f", value)),
+                                    vjust = ifelse(value >= 0, -0.3, 1.2)), size = 2.6) +
+    ggplot2::facet_wrap(~panel, scales = "free_y") +
+    ggplot2::scale_y_continuous(expand = ggplot2::expansion(mult = 0.15)) +
+    ggplot2::scale_fill_manual(values = COL, guide = "none") +
+    ggplot2::labs(x = NULL, y = NULL) + theme_paper()
+}
+
+#' Facet label with each panel's correlation: "Catchers (r = 0.90, n = 56)".
+facet_r_labels <- function(d, x, y) {
+  r <- vapply(split(d, d$player), function(g) stats::cor(g[[x]], g[[y]]), numeric(1))
+  n <- table(d$player)
+  stats::setNames(sprintf("%ss (r = %.2f, n = %d)", tools::toTitleCase(names(r)), r, as.integer(n[names(r)])), names(r))
+}
+
+#' Our season framing runs against Baseball Savant's for one season, catchers and pitchers.
+plot_savant <- function(cmp_catcher, cmp_pitcher, season) {
+  d <- rbind(cbind(player = "catcher", cmp_catcher[cmp_catcher$season == season, c("framing_runs", "savant_runs")]),
+             cbind(player = "pitcher", cmp_pitcher[cmp_pitcher$season == season, c("framing_runs", "savant_runs")]))
+  ggplot2::ggplot(d, ggplot2::aes(savant_runs, framing_runs)) +
+    ggplot2::geom_abline(linetype = "dashed", colour = "grey60") +
+    ggplot2::geom_point(colour = COL[["blue"]], alpha = 0.6, size = 1) +
+    ggplot2::facet_wrap(~player, scales = "free", labeller = ggplot2::as_labeller(facet_r_labels(d, "savant_runs", "framing_runs"))) +
+    ggplot2::labs(x = sprintf("Savant framing runs, %d", season), y = sprintf("Our framing runs, %d", season)) +
+    theme_paper()
+}
+
+#' Runs per 1,000 opportunities in season `to - 1` against `to`, for players in both seasons.
+plot_season_pairs <- function(lb_pitcher, lb_catcher, to) {
+  pair <- function(lb, who) {
+    a <- lb[lb$season == to - 1, c("player_id", "runs_per_1000")]
+    b <- lb[lb$season == to, c("player_id", "runs_per_1000")]
+    m <- merge(a, b, by = "player_id", suffixes = c("_prev", "_now"))
+    cbind(player = rep(who, nrow(m)), m)
+  }
+  d <- rbind(pair(lb_catcher, "catcher"), pair(lb_pitcher, "pitcher"))
+  ggplot2::ggplot(d, ggplot2::aes(runs_per_1000_prev, runs_per_1000_now)) +
+    ggplot2::geom_point(colour = COL[["blue"]], alpha = 0.5, size = 0.9) +
+    ggplot2::geom_smooth(method = "lm", formula = y ~ x, se = FALSE, colour = "black", linewidth = 0.5) +
+    ggplot2::facet_wrap(~player, scales = "free", labeller = ggplot2::as_labeller(facet_r_labels(d, "runs_per_1000_prev", "runs_per_1000_now"))) +
+    ggplot2::labs(x = sprintf("Runs per 1,000, %d", to - 1), y = sprintf("Runs per 1,000, %d", to)) +
+    theme_paper()
+}
+
+#' Spearman-Brown curves: year-to-year r projected over sample size for pitchers and catchers,
+#' from each one's observed r at its median season sample, with the pitcher read off at the
+#' catcher's sample.
+plot_reliability <- function(r, n, max_n = 2000) {
+  grid <- seq(25, max_n, by = 25)
+  d <- rbind(data.frame(player = "Pitcher", n = grid, r = spearman_brown(r[["pitcher"]], n[["pitcher"]], grid)),
+             data.frame(player = "Catcher", n = grid, r = spearman_brown(r[["catcher"]], n[["catcher"]], grid)))
+  pts <- data.frame(player = c("Pitcher", "Catcher", "Pitcher"), n = c(n[["pitcher"]], n[["catcher"]], n[["catcher"]]),
+                    r = c(r[["pitcher"]], r[["catcher"]], spearman_brown(r[["pitcher"]], n[["pitcher"]], n[["catcher"]])))
+  ggplot2::ggplot(d, ggplot2::aes(n, r, colour = player, linetype = player)) +
+    ggplot2::geom_line(linewidth = 0.8) +
+    ggplot2::geom_point(data = pts, size = 2) +
+    ggplot2::annotate("text", x = pts$n[3], y = pts$r[3] + 0.13, label = sprintf("Pitcher at a catcher's\nsample: r = %.2f", pts$r[3]),
+                      colour = COL[["red"]], size = 2.6, hjust = 0.6) +
+    ggplot2::scale_colour_manual(values = c(Pitcher = COL[["blue"]], Catcher = "grey55")) +
+    ggplot2::scale_linetype_manual(values = c(Pitcher = "solid", Catcher = "dashed")) +
+    ggplot2::scale_y_continuous(limits = c(0, 1)) +
+    ggplot2::labs(x = "Framing opportunities per season", y = "Year-to-year correlation", colour = NULL, linetype = NULL) +
+    theme_paper() + ggplot2::theme(legend.position = c(0.75, 0.15))
 }
