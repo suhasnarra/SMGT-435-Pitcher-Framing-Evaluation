@@ -15,9 +15,9 @@ talent_type <- data.frame(player_id = c("1", "1", "2"), season = 2026, pitch_typ
 test_that("pitch_type_decomposition pools thin types and keeps every run", {
   dec <- pitch_type_decomposition(parts, stuff_type, talent_type, -1, "1", 2026, min_n = 2)
   expect_equal(unique(as.character(dec$pitch_type)), c("SI", "CH", "Other"))
-  expect_equal(sum(dec$runs[dec$component != "Latent talent"]),
+  expect_equal(sum(dec$runs[dec$component != "Latent framing talent"]),
                sum(parts[names(TRAIT_FAMILIES)]) + sum(stuff_type$stuff_runs - stuff_type$stuff_runs_raw))
-  expect_equal(dec$runs[dec$component == "Latent talent"], c(-.6, -.2, -.2))
+  expect_equal(dec$runs[dec$component == "Latent framing talent"], c(-.6, -.2, -.2))
   expect_equal(dec$n[dec$pitch_type == "Other"][1], 1)
 })
 
