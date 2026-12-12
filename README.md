@@ -42,6 +42,14 @@ bash scripts/deck/run_deck.sh
 
 Pitcher framing = stuff runs + latent talent runs (the pitcher and pitcher x pitch-type random effects).
 
+## Final paper (`docs/paper.Rmd`)
+Renders to `docs/paper.pdf` from the committed tables in `output/tables/` and `output/deck/` (no refit needed):
+```
+Rscript -e 'rmarkdown::render("docs/paper.Rmd")'
+```
+Needs `rmarkdown`, `knitr`, `kableExtra`, `dplyr`, `tidyr`, `ggplot2` and a LaTeX install. `R/paper.R` holds the paper's tables and
+the Valdez pitch-type decomposition (stuff by trait family plus latent talent, by pitch type and zone edge).
+
 ## Structure
 ```
 R/
