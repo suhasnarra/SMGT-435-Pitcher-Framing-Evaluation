@@ -83,7 +83,7 @@ plot_type_decomposition <- function(dec, labels = PITCH_TYPE_LABELS) {
     ggplot2::geom_label(data = totals, ggplot2::aes(label = sprintf("%+.2f", runs)),
                         nudge_x = 0.42, size = 3, label.size = 0, fill = "white") +
     ggplot2::scale_fill_manual(values = DECOMP_COLORS, drop = FALSE) +
-    ggplot2::labs(x = NULL, y = "2026 framing runs (+ = runs saved)", fill = NULL) +
+    ggplot2::labs(x = NULL, y = "2026 framing runs\n(+ = runs saved)", fill = NULL) +
     ggplot2::theme_minimal(base_size = 10) +
     ggplot2::theme(legend.position = "right", panel.grid.major.x = ggplot2::element_blank())
 }
@@ -192,6 +192,7 @@ plot_waterfall <- function(pitch_parts, stuff_type, talent, player_id = VALDEZ_I
     ggplot2::scale_fill_manual(values = COL, guide = "none") +
     ggplot2::scale_colour_manual(values = c(`FALSE` = "black", `TRUE` = COL[["red"]]), guide = "none") +
     ggplot2::scale_x_continuous(breaks = d$x, labels = levels(d$label)) +
+    ggplot2::scale_y_continuous(expand = ggplot2::expansion(mult = c(0.05, 0.12))) +
     ggplot2::labs(x = NULL, y = "2026 framing runs") +
     theme_paper() + ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 35, hjust = 1), panel.grid.major.x = ggplot2::element_blank())
 }
