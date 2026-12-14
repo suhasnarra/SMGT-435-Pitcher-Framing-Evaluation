@@ -881,7 +881,14 @@ facet_r_labels <- function(d, x, y) {
   stats::setNames(sprintf("%ss (r = %.2f, n = %d)", tools::toTitleCase(names(r)), r, as.integer(n[names(r)])), names(r))
 }
 
-# Our season framing runs against Baseball Savant's, catchers and pitchers.
+# Savant comparison for `season` with pitcher runs as total framing: latent talent + pitch characteristic runs.
+savant_with_total <- function(comparison, lb, season = HOLDOUT_SEASON) {
+  p <- merge(comparison$pitcher[comparison$pitcher$season == season, ], lb[c("player_id", "stuff_runs")], by = "player_id")
+  p$framing_runs <- p$framing_runs + p$stuff_runs
+  list(catcher = comparison$catcher[comparison$catcher$season == season, ], pitcher = p)
+}
+
+# Our season framing runs against Baseball Savant's, catchers and pitchers (pitchers as total framing).
 plot_savant <- function(comparison, season) {
   d <- dplyr::bind_rows(lapply(comparison, function(x) x[x$season == season, c("framing_runs", "savant_runs")]),
                         .id = "player")
@@ -1042,15 +1049,15 @@ plot_type_decomposition <- function(dec) {
 # Paper tables and numbers
 
 # Table 1: AUC and log loss of the pitch model with and without player effects, and 2026
-# correlation with Savant.
-validation_table <- function(metrics, agreement) {
+# correlation with Savant (pitchers as total framing).
+validation_table <- function(metrics, agreement, r_pitcher_total) {
   m <- function(stat, key) metrics[[stat]][paste(metrics$sample, metrics$predictors) == key]
   r26 <- with(agreement[agreement$season == as.character(HOLDOUT_SEASON), ], stats::setNames(pearson, player))
   data.frame(check = c("AUC, 2021-25 (training)", "AUC, 2026 holdout", "Log loss, 2026 holdout",
-                       "Catcher runs vs Savant, r", "Pitcher runs vs Savant, r"),
+                       "Catcher runs vs Savant, r", "Pitcher total runs vs Savant, r"),
              pitch_model = c(m("auc", "train pitch"), m("auc", "holdout pitch"), m("log_loss", "holdout pitch"), NA, NA),
              pitch_players = c(m("auc", "train pitch + players"), m("auc", "holdout pitch + players"),
-                               m("log_loss", "holdout pitch + players"), r26[["catcher"]], r26[["pitcher"]]))
+                               m("log_loss", "holdout pitch + players"), r26[["catcher"]], r_pitcher_total))
 }
 
 # Table 2: runs per 1,000 pitches moved by each characteristic, by pitch group.
@@ -1252,7 +1259,9 @@ run_pitch_characteristics <- function(fit) {
 }
 
 run_paper_outputs <- function(fit, savant, paper) {
-  write_table(validation_table(fit$metrics, savant$agreement), "paper_table1_validation")
+  cmp26 <- savant_with_total(savant$comparison, paper$lb2026)
+  write_table(validation_table(fit$metrics, savant$agreement, with(cmp26$pitcher, stats::cor(framing_runs, savant_runs))),
+              "paper_table1_validation")
   write_table(effects_table(fit$effects), "paper_table2_characteristic_effects")
   write_table(valdez_table(paper$dec_sum, paper$gaps), "paper_table3_valdez_pitch_types")
   numbers <- paper_numbers(fit, savant, paper)
@@ -1260,7 +1269,7 @@ run_paper_outputs <- function(fit, savant, paper) {
   yoy <- with(fit$stability[fit$stability$season == HOLDOUT_SEASON, ], stats::setNames(cor, player))
   n26 <- sapply(fit$boards[c("pitcher", "catcher")], function(b) stats::median(b$n_pitches[b$season == HOLDOUT_SEASON]))
   save_figure(plot_strike_surface(paper$surface), "fig1_strike_surface_by_count.png", width = 10, height = 4.3)
-  save_figure(plot_savant(savant$comparison, HOLDOUT_SEASON), "fig2_savant_2026.png", width = 6.5, height = 2.3)
+  save_figure(plot_savant(cmp26, HOLDOUT_SEASON), "fig2_savant_2026.png", width = 6.5, height = 2.3)
   save_figure(plot_variance_components(fit$variance), "fig3_variance_components.png", height = 3)
   save_figure(plot_season_pairs(fit$boards, HOLDOUT_SEASON), "fig4a_stability_2025_2026.png", width = 3.8, height = 2.8)
   save_figure(plot_reliability(yoy, n26), "fig4b_reliability.png", width = 3.8, height = 2.8)
