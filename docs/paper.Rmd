@@ -9,7 +9,7 @@ output:
     fig_caption: true
     latex_engine: pdflatex
 fontsize: 11pt
-geometry: "top=0.5in, bottom=0.6in, left=0.6in, right=0.6in, footskip=0.3in"
+geometry: "top=0.7in, bottom=0.6in, left=0.6in, right=0.6in, footskip=0.3in"
 linestretch: 1.0
 colorlinks: true
 bibliography: references.bib
@@ -24,17 +24,6 @@ header-includes:
   - \renewcommand{\bottomfraction}{0.8}
   - \renewcommand{\textfraction}{0.07}
   - \renewcommand{\floatpagefraction}{0.85}
-  - \usepackage{titling}
-  - \setlength{\droptitle}{-0.6in}
-  - \pretitle{\begin{center}\Large\bfseries}
-  - \posttitle{\par\end{center}\vspace{-0.5em}}
-  - \preauthor{\begin{center}}
-  - \postauthor{\par\end{center}\vspace{-0.9em}}
-  - \predate{\begin{center}}
-  - \postdate{\par\end{center}\vspace{-0.5em}}
-  - \setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
-  - \setlength{\intextsep}{8pt plus 2pt minus 2pt}
-  - \setlength{\floatsep}{8pt plus 2pt minus 2pt}
 ---
 
 ```{r setup, include = FALSE}
