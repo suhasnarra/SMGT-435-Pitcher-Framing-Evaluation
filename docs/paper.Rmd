@@ -20,6 +20,10 @@ header-includes:
   - \usepackage{booktabs}
   - \usepackage{amsmath}
   - \setlength{\abovecaptionskip}{4pt}
+  - \renewcommand{\topfraction}{0.9}
+  - \renewcommand{\bottomfraction}{0.8}
+  - \renewcommand{\textfraction}{0.07}
+  - \renewcommand{\floatpagefraction}{0.85}
 ---
 
 ```{r setup, include = FALSE}
@@ -123,8 +127,8 @@ $$
 $$
 where $S_i = 1$ for a called strike, $f_{s}$ is a tensor-product zone surface for batter side $s$, the $f_k$ shift that surface by balls, strikes, the 3-0 count, and pitch type, each $g_j$ is a smooth of one characteristic, and the $h_m$ are three interactions the umpire plausibly sees: height $\times$ induced vertical break, height $\times$ velocity, and horizontal location $\times$ arm-side break by handedness. The random intercepts $u_P$ and $u_C$ are there to protect the smooths, not to measure players. Pitch characteristics are tied to pitchers: a pitcher with an unusual release point throws every pitch from it. Without $u_P$, the release-side smooth would learn that pitcher's called-strike record, good or bad, and credit it to his release point, so his framing would show up as a pitch characteristic for every pitcher with a similar slot. With $u_P$ and $u_C$ in the fit, a player's own results are absorbed by his intercept and the smooths describe the average pitcher and catcher. We then drop both intercepts when we predict, so  the resulting log odds, $\hat\eta_i$, is the expected call for an average pitcher and catcher throwing that exact pitch. We chose not to include player effects directly in this model to keep 2026 out of sample, and for computational efficiency. 
 
-```{r count, fig.cap = "Stage-1 fastball model: predicted strike probability for an average right-handed four-seamer against a right-handed batter. The red line is the 50\\% contour; the solid box is the rulebook zone and the dashed boxes bound the 3-inch framing band.", out.width = "57%"}
-knitr::include_graphics(fig("deck", "figures", "heat_surface_count.png"))
+```{r count, fig.cap = "Stage-1 fastball model: predicted strike probability for an average right-handed four-seamer against a right-handed batter. The red line is the 50\\% contour; the solid box is the rulebook zone and the dashed boxes bound the 3-inch framing band.", fig.width = 6.5, fig.height = 2.4, out.width = "70%"}
+plot_strike_surface(read_output("strike_surface", DIR_DECK))
 ```
 
 Figure \ref{fig:count} is a check that stage 1 has learned how umpires actually call the zone. In a 0-0 count the 50% contour sits close to the rulebook box, slightly inside it at the corners, where umpires are known to be stingy. In a 3-0 count the contour grows past the top and bottom of the box, and in an 0-2 count it shrinks inside it on every side. Because this is already in $\hat\eta_i$, a pitcher is not credited with the extra strikes a hitter's count gives him.
@@ -184,8 +188,8 @@ Our 2026 catcher framing runs track Savant's closely ($r = `r sprintf("%.2f", r2
 
 ## Pitchers Matter as Much as Catchers per Pitch, but Not per Season
 
-```{r variance, fig.cap = "Share of player-effect variance by term, stage 2 fit on 2021-2025.", out.width = "54%"}
-knitr::include_graphics(fig("figures", "variance_components.png"))
+```{r variance, fig.cap = "Share of player-effect variance by term, stage 2 fit on 2021-2025.", fig.width = 4.5, fig.height = 1.4, out.width = "60%"}
+plot_variance(variance)
 ```
 
 Pitcher terms carry `r round(share(c("pitcher", "pitcher_type")))`% of the player-effect variance and catcher terms `r round(share(c("catcher", "catcher_type")))`% (Figure \ref{fig:variance}). On a single pitch, the spread of pitcher effects is as large as the spread of catcher effects: a one-standard-deviation pitcher moves the log-odds of a strike by `r sprintf("%.2f", per_pitch_sd["pitcher"])`, a catcher by `r sprintf("%.2f", per_pitch_sd["catcher"])`. Much more of the pitcher's effect is pitch-specific: his pitch-type term is nearly as large as his overall term, while the catcher's is small. A catcher frames every pitch type about equally well; a pitcher does not.
