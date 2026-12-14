@@ -286,14 +286,3 @@ Catchers tend to be right-handed. That means glove-side movement from a left-han
 # References
 
 <div id="refs"></div>
-
-\newpage
-\appendix
-\renewcommand{\thesection}{\Alph{section}}
-\setcounter{section}{0}
-
-# Appendix
-
-## Reproducing the Results
-
-All code is in the R file submitted with this paper. 
