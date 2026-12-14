@@ -215,6 +215,17 @@ plot_edges <- function(pitch_parts, league) {
     ggplot2::labs(x = NULL, y = NULL) + theme_paper()
 }
 
+#' Share of player-effect variance by stage-2 term, largest first.
+plot_variance <- function(v) {
+  lab <- c(catcher = "Catcher", pitcher = "Pitcher", pitcher_type = "Pitcher x pitch type", catcher_type = "Catcher x pitch type")
+  v$label <- stats::reorder(lab[v$term], v$share_of_variance)
+  ggplot2::ggplot(v, ggplot2::aes(share_of_variance, label)) +
+    ggplot2::geom_col(width = 0.6, fill = COL[["blue"]]) +
+    ggplot2::geom_text(ggplot2::aes(label = sprintf("%.0f%%", 100 * share_of_variance)), hjust = -0.2, size = 2.8) +
+    ggplot2::scale_x_continuous(labels = function(x) paste0(round(100 * x), "%"), expand = ggplot2::expansion(mult = c(0, 0.12))) +
+    ggplot2::labs(x = "Share of player-effect variance (log-odds)", y = NULL) + theme_paper()
+}
+
 #' Facet label with each panel's correlation: "Catchers (r = 0.90, n = 56)".
 facet_r_labels <- function(d, x, y) {
   r <- vapply(split(d, d$player), function(g) stats::cor(g[[x]], g[[y]]), numeric(1))

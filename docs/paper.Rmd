@@ -20,6 +20,10 @@ header-includes:
   - \usepackage{booktabs}
   - \usepackage{amsmath}
   - \setlength{\abovecaptionskip}{4pt}
+  - \renewcommand{\topfraction}{0.9}
+  - \renewcommand{\bottomfraction}{0.8}
+  - \renewcommand{\textfraction}{0.07}
+  - \renewcommand{\floatpagefraction}{0.85}
 ---
 
 ```{r setup, include = FALSE}
@@ -184,8 +188,8 @@ Our 2026 catcher framing runs track Savant's closely ($r = `r sprintf("%.2f", r2
 
 ## Pitchers Matter as Much as Catchers per Pitch, but Not per Season
 
-```{r variance, fig.cap = "Share of player-effect variance by term, stage 2 fit on 2021-2025.", out.width = "54%"}
-knitr::include_graphics(fig("figures", "variance_components.png"))
+```{r variance, fig.cap = "Share of player-effect variance by term, stage 2 fit on 2021-2025.", fig.width = 4.5, fig.height = 1.4, out.width = "60%"}
+plot_variance(variance)
 ```
 
 Pitcher terms carry `r round(share(c("pitcher", "pitcher_type")))`% of the player-effect variance and catcher terms `r round(share(c("catcher", "catcher_type")))`% (Figure \ref{fig:variance}). On a single pitch, the spread of pitcher effects is as large as the spread of catcher effects: a one-standard-deviation pitcher moves the log-odds of a strike by `r sprintf("%.2f", per_pitch_sd["pitcher"])`, a catcher by `r sprintf("%.2f", per_pitch_sd["catcher"])`. Much more of the pitcher's effect is pitch-specific: his pitch-type term is nearly as large as his overall term, while the catcher's is small. A catcher frames every pitch type about equally well; a pitcher does not.
