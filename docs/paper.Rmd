@@ -9,7 +9,7 @@ output:
     fig_caption: true
     latex_engine: pdflatex
 fontsize: 11pt
-geometry: margin=0.7in
+geometry: "top=0.7in, bottom=0.6in, left=0.6in, right=0.6in, footskip=0.3in"
 linestretch: 1.0
 colorlinks: true
 bibliography: references.bib
@@ -20,6 +20,10 @@ header-includes:
   - \usepackage{booktabs}
   - \usepackage{amsmath}
   - \setlength{\abovecaptionskip}{4pt}
+  - \renewcommand{\topfraction}{0.9}
+  - \renewcommand{\bottomfraction}{0.8}
+  - \renewcommand{\textfraction}{0.07}
+  - \renewcommand{\floatpagefraction}{0.85}
 ---
 
 ```{r setup, include = FALSE}
@@ -81,7 +85,8 @@ cmp_c <- read_output("savant_comparison_catcher")
 cmp_p <- read_output("savant_comparison_pitcher")
 r26 <- with(subset(agreement, season == as.character(HOLDOUT_SEASON)), setNames(pearson, player))
 m26 <- merge(cmp_p[cmp_p$season == HOLDOUT_SEASON, ], lb2026[c("player_id", "stuff_runs")], by = "player_id")
-r_savant_both <- with(m26, cor(framing_runs + stuff_runs, savant_runs))
+m26$total_runs <- m26$framing_runs + m26$stuff_runs
+r_savant_both <- with(m26, cor(total_runs, savant_runs))
 r_yoy26 <- with(subset(stability, season == HOLDOUT_SEASON), setNames(cor, player))
 n26 <- c(pitcher = median(lb_p$n_pitches[lb_p$season == HOLDOUT_SEASON]), catcher = median(lb_c$n_pitches[lb_c$season == HOLDOUT_SEASON]))
 sd26 <- c(pitcher = sd(lb_p$framing_runs[lb_p$season == HOLDOUT_SEASON]), catcher = sd(lb_c$framing_runs[lb_c$season == HOLDOUT_SEASON]))
@@ -90,29 +95,29 @@ sb26 <- spearman_brown(r_yoy26[["pitcher"]], n26[["pitcher"]], n26[["catcher"]])
 
 # Introduction
 
-Pitch framing is credited almost entirely to catchers. Public leaderboards measure how many extra strikes a catcher receives on borderline pitches and convert them to runs saved, and the best catchers are worth more than a win a season from framing alone. But the catcher is only one of the people who decides what the umpire sees. The pitcher chooses the release point, the velocity, and the movement profile, and those characteristics shape how a pitch arrives at the edge of the zone.
+Currently, across public baseball analytics sources, pitch framing is credited almost entirely to catchers. Public leaderboards quantify the extra strikes a catcher receives on borderline pitches. These calls convert to runs saved dependent on game context. The best catchers add more than a win a season from framing alone. While the catcher carries responsibility for framing the pitch at arrival, the pitcher determines the release point, the velocity, and the movement profile. These characteristics shape how an umpire sees the pitch arrive and influence the call.
 
-Our research question is whether a pitcher can improve his framing, or whether pitcher framing is an artifact of pitch characteristics that are difficult to change. To answer it, we split each pitcher's framing runs into two sources: **pitch characteristic runs**, the value of his release, velocity, and movement at the location the pitch actually crossed, and **latent framing talent runs**, the value left after pitch characteristics, location, count, and the catcher are accounted for.
+Our research explores whether a pitcher's framing is wholly dependent on pitch characteristics, or whether pitcher framing is an artifact of underlying pitcher framing talent. To answer it, we split each pitcher's framing runs into two sources: **pitch characteristic runs**, the value of his release, velocity, movement, and pitch location, and **latent framing talent runs**, the value left after pitch characteristics, location, count, and the catcher are accounted for.
 
-The answer matters to teams in three places. In free agency and trades, a pitcher's called-strike record on Baseball Savant includes both sources, so a team that values a pitcher's framing should know which part travels with him. In player development, a pitcher who loses strikes through latent framing talent (for example, on one edge of the zone) has a specific target, while a pitcher whose characteristics cost him strikes does not. And for catcher evaluation, removing the pitcher's share sharpens the catcher's.
+The answer matters to teams in three places. In free agency and trades, teams should know a pitcher's framing ability and how much he may be able to improve. In player development, a pitcher who loses strikes through pitch characteristics (for example, velocity) has a specific target, while a pitcher whose latent ability costs him strikes does not. Additionally, for catcher evaluation, removing the pitcher's share sharpens the catcher's estimates.
 
 # Background
 
-Public framing models follow the same basic recipe. Baseball Prospectus' Regressed Probabilistic Model [@brooks2014] estimates the probability that each location is called a strike and credits the catcher with the difference between the call and that probability, valued at the count. Its successor, Called Strikes Above Average [@bpcsaa], and the FanGraphs model [@cross2019] fit mixed models that split credit between catcher, pitcher, and umpire, and Baseball Savant publishes catcher framing runs that it also aggregates by pitcher [@savant]. All of them treat the pitcher as a nuisance term.
+Public framing models all follow the same basic recipe. Baseball Prospectus' Regressed Probabilistic Model [@brooks2014] estimates the probability that each location is called a strike and credits the catcher with the difference between the call and that probability, valued at the count. Its successor, Called Strikes Above Average (CSAA) [@bpcsaa], and the FanGraphs model [@cross2019] fit mixed models that split credit between catcher, pitcher, and umpire, and Baseball Savant publishes catcher framing runs that it also aggregates by pitcher [@savant]. All of them treat the pitcher as a nuisance term.
 
-Two pieces of work look at the pitcher directly. @pavlidis2017 use CSAA on pitchers as a proxy for command. @doan2022 fits a fixed-effects logistic model on 1.2 million taken pitches and finds that the catcher's effect on called strikes is about 75% larger than the pitcher's, but that the pitcher's effect is still meaningful. Neither study controls for pitch characteristics, so a pitcher's "framing" in those models mixes what his pitches look like with anything else he does. Our contribution is to price pitch characteristics explicitly, credit them to the pitcher, and measure what is left.
+Two papers look at the pitcher directly. @pavlidis2017 use CSAA on pitchers as a proxy for command. @doan2022 fits a fixed-effects logistic model on 1.2 million taken pitches and finds that the catcher's effect on called strikes is about 75% larger than the pitcher's, but that the pitcher's effect is still meaningful. Neither study controls for pitch characteristics, so a pitcher's "framing" in those models mixes what his pitches look like with anything else he does. Our contribution is to value pitch characteristics explicitly, credit them to the pitcher, and measure what is left.
 
 # Data
 
-We downloaded every Statcast pitch from 2021 through 2026 with the `sabRmetrics` package [@sabrmetrics]. A framing opportunity is a called pitch (ball, called strike, or blocked ball) that crossed within 3 inches of the rulebook zone edge, inside or outside. This leaves `r format(n_train, big.mark = ",")` opportunities in 2021--2025, which we use to fit every model, and `r format(n_hold, big.mark = ",")` in 2026, which we hold out.
+We downloaded every Statcast pitch from 2021 through 2026 with the `sabRmetrics` package [@sabrmetrics]. A framing opportunity is a called pitch that crossed within 3 inches of the rulebook zone edge, inside or outside. This leaves `r format(n_train, big.mark = ",")` opportunities in 2021-2025, which we use to fit every model, and `r format(n_hold, big.mark = ",")` pitches in 2026, which we hold out.
 
-Each pitch carries its location (`plate_x`, and height scaled to the batter's zone), the count, batter and pitcher handedness, the pitch type, and seven pitch characteristics: release side and height, extension, velocity, a drag term ($a_y / v_{y0}^2$), induced vertical break, and horizontal break toward the arm side. Pitch types are grouped into fastballs (four-seam, sinker, cutter), breaking balls (slider, sweeper, curveball), and offspeed (changeup, splitter).
+Each pitch carries its location, the count, batter and pitcher handedness, the pitch type, and seven pitch characteristics: horizontal release, release height, extension, velocity, a drag term ($a_y / v_{y0}^2$), induced vertical break, and horizontal break toward the arm side. Pitch types are grouped into fastballs (four-seam, sinker, cutter), breaking balls (slider, sweeper, curveball), and offspeed (changeup, splitter).
 
 2026 needed two corrections. First, the ABS challenge system lets players overturn calls, and Statcast records the final call, so we pulled every challenge from the MLB Stats API and restored the umpire's initial call. Second, Statcast began measuring location at the middle of the plate and reporting the fixed ABS zone, so we restated 2026 locations to the front of the plate and replaced each batter's ABS zone with his pre-2026 stance zone. Run values come from 2026 linear weights by count.
 
 # Methods
 
-The model has two stages. Stage 1 prices everything about the pitch; stage 2 measures what each pitcher and catcher add on top of it.
+The model has two stages. Stage 1 prices everything about the pitch; stage 2 measures what each pitcher and catcher adds on top of it.
 
 ## Stage 1: Expected Called Strikes
 
@@ -120,10 +125,10 @@ For each pitch group $g$ we fit a logistic generalized additive model with `mgcv
 $$
 \operatorname{logit} P(S_i = 1) = \underbrace{f_{s_i}(x_i, z_i) + \sum_{k} w_{ik} \, f_k(x_i, z_i)}_{\text{zone by side, count, pitch type}} + \underbrace{\sum_{j=1}^{7} g_j(\theta_{ij})}_{\text{pitch characteristics}} + \underbrace{\sum_{m} h_m(\cdot)}_{\text{interactions}} + u_{P(i)} + u_{C(i)},
 $$
-where $S_i = 1$ for a called strike, $f_{s}$ is a tensor-product zone surface for batter side $s$, the $f_k$ shift that surface by balls, strikes, the 3-0 count, and pitch type, each $g_j$ is a smooth of one characteristic, and the $h_m$ are three interactions the umpire plausibly sees: height $\times$ induced vertical break, height $\times$ velocity, and horizontal location $\times$ arm-side break by handedness. The random intercepts $u_P$ and $u_C$ are there to protect the smooths, not to measure players. Pitch characteristics are tied to pitchers: a pitcher with an unusual release point throws every pitch from it. Without $u_P$, the release-side smooth would learn that pitcher's called-strike record, good or bad, and credit it to his release point, so his framing would show up as a pitch characteristic for every pitcher with a similar slot. With $u_P$ and $u_C$ in the fit, a player's own results are absorbed by his intercept and the smooths describe the average pitcher and catcher. We then drop both intercepts when we predict, so $\hat\eta_i$, the resulting log-odds, is the expected call for an average pitcher and catcher throwing that exact pitch.
+where $S_i = 1$ for a called strike, $f_{s}$ is a tensor-product zone surface for batter side $s$, the $f_k$ shift that surface by balls, strikes, the 3-0 count, and pitch type, each $g_j$ is a smooth of one characteristic, and the $h_m$ are three interactions the umpire plausibly sees: height $\times$ induced vertical break, height $\times$ velocity, and horizontal location $\times$ arm-side break by handedness. The random intercepts $u_P$ and $u_C$ are there to protect the smooths, not to measure players. Pitch characteristics are tied to pitchers: a pitcher with an unusual release point throws every pitch from it. Without $u_P$, the release-side smooth would learn that pitcher's called-strike record, good or bad, and credit it to his release point, so his framing would show up as a pitch characteristic for every pitcher with a similar slot. With $u_P$ and $u_C$ in the fit, a player's own results are absorbed by his intercept, and the smooths describe the average pitcher and catcher. We then drop both intercepts when we predict, so  the resulting log odds, $\hat\eta_i$, is the expected call for an average pitcher and catcher throwing that exact pitch. We chose not to include player effects directly in this model to keep 2026 out of sample, and for computational efficiency. 
 
-```{r count, fig.cap = "Stage-1 fastball model: predicted strike probability for an average right-handed four-seamer against a right-handed batter. The red line is the 50\\% contour; the solid box is the rulebook zone and the dashed boxes bound the 3-inch framing band.", out.width = "57%"}
-knitr::include_graphics(fig("deck", "figures", "heat_surface_count.png"))
+```{r count, fig.cap = "Stage-1 fastball model: predicted strike probability for an average right-handed four-seamer against a right-handed batter. The red line is the 50\\% contour; the solid box is the rulebook zone and the dashed boxes bound the 3-inch framing band.", fig.width = 6.5, fig.height = 2.4, out.width = "70%"}
+plot_strike_surface(read_output("strike_surface", DIR_DECK))
 ```
 
 Figure \ref{fig:count} is a check that stage 1 has learned how umpires actually call the zone. In a 0-0 count the 50% contour sits close to the rulebook box, slightly inside it at the corners, where umpires are known to be stingy. In a 3-0 count the contour grows past the top and bottom of the box, and in an 0-2 count it shrinks inside it on every side. Because this is already in $\hat\eta_i$, a pitcher is not credited with the extra strikes a hitter's count gives him.
@@ -135,24 +140,24 @@ $$
 \operatorname{logit} P(S_i = 1) = \beta_0 + \hat\eta_i + a_{P} + b_{P,t} + c_{C} + d_{C,t}, \qquad
 a_P \sim N(0, \sigma_a^2),\; b_{P,t} \sim N(0, \sigma_b^2),\; c_C \sim N(0, \sigma_c^2),\; d_{C,t} \sim N(0, \sigma_d^2),
 $$
-where $P = P(i)$, $C = C(i)$, and $t = t(i)$ are the pitcher, catcher, and pitch type. The pitcher-wide intercept $a_P$ lets a rarely thrown pitch borrow strength from the rest of the arsenal, and shrinkage pulls players with few pitches toward zero. We fit the model pooled over 2021--2025 for the variance components and once per season for leaderboards.
+where $P = P(i)$, $C = C(i)$, and $t = t(i)$ are the pitcher, catcher, and pitch type. The pitcher-wide intercept $a_P$ lets a rarely thrown pitch borrow strength from the rest of the arsenal, and shrinkage pulls players with few pitches toward zero. We fit the model pooled over 2021-2025 for the variance components and once per season for leaderboards.
 
-We estimate player effects in a second model instead of adding $b_{P,t}$ and $d_{C,t}$ to stage 1 for two reasons. The first is computational: `bam` stores every random-effect level as a dense coefficient, and the roughly 4,400 player $\times$ pitch-type levels made a one-stage fit run past ten minutes on a 60,000-pitch sample, while `glmer` keeps them sparse. The second is the reason that matters for the research question: it keeps 2026 out of sample. Stage 1 is fit once on 2021--2025 and frozen. For 2026 we refit only stage 2, on 2026 pitches, with the frozen $\hat\eta_i$ as the offset. Every 2026 player effect is therefore measured against expected calls from a model that never saw a 2026 pitch, and the model's accuracy is judged on a season it was not fit to (Table 1), not on its own fit. For this reason every result below uses 2026 unless it needs more than one season.
+By fitting the model over 2021-2025 for variance, we get a robust estimate of pitcher and catcher random effect spread. We then use these estimates for a clean player evaluation on the 2026 holdout data. 
 
-## From Strike Probability to Runs
+## Converting to Runs
 
-Let $v(c)$ be the batter's expected runs from count $c$. A strike in count $c$ is worth $\rho(c) = v(c) - v(c^{+})$ runs to the defense, where $c^{+}$ is the count after a strike. With $\eta_i$ the full stage-2 linear predictor and $\sigma(\cdot)$ the logistic function, pitcher $p$'s **latent framing talent runs** are
+Let $v(c)$ be the batter's expected runs from count $c$. A strike in count $c$ is worth $\rho(c) = v(c) - v(c^{+})$ runs to the defense, where $c^{+}$ is the count after a strike. With $\eta_i$, the full stage-2 linear predictor, and $\sigma(\cdot)$, the logistic function, pitcher $p$'s **latent framing talent runs** are
 $$
 T_p = \sum_{i:\,P(i)=p} \rho(c_i)\left[\sigma(\eta_i) - \sigma\!\left(\eta_i - a_p - b_{p,t_i}\right)\right],
 $$
-the strikes he gains over an average pitcher with the same pitches, location, count, and catcher. Catcher runs are defined the same way with $c_C + d_{C,t}$.
+the strikes he gains over an average pitcher with the same pitches, location, count, and catcher. Catcher runs are defined the same way with $c_C$ and $d_{C,t}$.
 
-His **pitch characteristic runs** compare each pitch to a counterfactual with the same location and count but the average characteristics $\bar\theta_t$ for its pitch type (2021--2025):
+The **pitch characteristic runs** compare each pitch to a counterfactual with the same location and count but the average characteristics $\bar\theta_t$ for its pitch type (2021-2025):
 $$
 X_p = \sum_{i:\,P(i)=p} \rho(c_i)\left[\sigma(\hat\eta_i) - \sigma\!\left(\hat\eta_i^{\,\text{cf}}\right)\right] - \kappa_p,
 \qquad \hat\eta_i^{\,\text{cf}} = \hat\eta_i\big|_{\theta_i = \bar\theta_{t_i}},
 $$
-where $\kappa_p$ re-centers the sum so that the average 2026 pitch of each type scores zero (the "2026 baseline"). No model term involves two characteristics, so the log-odds change splits exactly by characteristic: $\Delta\hat\eta_{ik} = \hat\eta_i - \hat\eta_i|_{\theta_{ik} = \bar\theta_{t_i k}}$ sums to $\hat\eta_i - \hat\eta_i^{\,\text{cf}}$. We give each characteristic its share of the probability change, $\Delta p_{ik} = \Delta\hat\eta_{ik} \cdot \Delta p_i / \Delta\hat\eta_i$, so the parts add up to each pitch's total regardless of order. A pitcher's framing is then $X_p + T_p$.
+where $\kappa_p$ re-centers the sum so that the average 2026 pitch of each type scores zero (the "2026 baseline"). The Stage 1 model is designed to avoid characteristics that are dependent on each other. Thus, we can decompose the counterfactual by changing one characteristic at a time: $\Delta\hat\eta_{ik} = \hat\eta_i - \hat\eta_i|_{\theta_{ik} = \bar\theta_{t_i k}}$ sums to $\hat\eta_i - \hat\eta_i^{\,\text{cf}}$. We give each characteristic its share of the probability change, $\Delta p_{ik} = \Delta\hat\eta_{ik} \cdot \Delta p_i / \Delta\hat\eta_i$, so the parts add up to each pitch's total regardless of order. A pitcher's framing is then $X_p + T_p$.
 
 # Results
 
@@ -160,48 +165,52 @@ where $\kappa_p$ re-centers the sum so that the average 2026 pitch of each type 
 
 ```{r validation}
 tab <- data.frame(
-  Check = c("AUC, 2021--25 (training)", "AUC, 2026 holdout", "Log loss, 2026 holdout",
-            "Catcher runs vs Savant, $r$", "Pitcher runs vs Savant, $r$"),
+  Check = c("AUC, 2021-25 (training)", "AUC, 2026 holdout", "Log loss, 2026 holdout",
+            "Catcher runs vs Savant, $r$", "Pitcher total runs vs Savant, $r$"),
   `Pitch model` = c(sprintf("%.3f", auc["train pitch"]), sprintf("%.3f", auc["holdout pitch"]),
                     sprintf("%.3f", holdout$log_loss[holdout$sample == "holdout" & holdout$predictors == "pitch"]), "", ""),
   `Pitch + players` = c(sprintf("%.3f", auc["train pitch + players"]), sprintf("%.3f", auc["holdout pitch + players"]),
                         sprintf("%.3f", holdout$log_loss[holdout$sample == "holdout" & holdout$predictors == "pitch + players"]),
-                        sprintf("%.2f", r26["catcher"]), sprintf("%.2f", r26["pitcher"])),
+                        sprintf("%.2f", r26["catcher"]), sprintf("%.2f", r_savant_both)),
   check.names = FALSE)
 knitr::kable(tab, format = "latex", booktabs = TRUE, linesep = "", escape = FALSE, align = "lcc",
-             caption = "Model checks. Stage 1 is fit on 2021--2025; the 2026 rows are out of sample. Savant correlations are for 2026.") |>
+             caption = "Model checks. Stage 1 is fit on 2021-2025; the 2026 rows are out of sample. Savant correlations are for 2026.") |>
   kableExtra::kable_styling(latex_options = "hold_position", font_size = 9)
 ```
 
-Table 1 shows that the pitch model predicts 2026 as well as it fits the training years (AUC near 0.90), even though 2026 was called under a tighter zone. Adding the 2021--2025 player effects lowers 2026 log loss slightly but does not raise AUC: player effects move probabilities a few points without reordering which pitches are strikes, which is what framing should look like.
+Table 1 shows that the pitch model predicts 2026 as well as it fits the training years (AUC near 0.90). Pitch + players adds each player's 2021–2025 effect (zero for new players) to the stage-1 prediction, so it forecasts 2026 calls using only prior-season information. Adding these effects lowers 2026 log loss slightly but does not raise AUC. Player effects move probabilities a few points, but do not fundamentally change the predictions, which is what framing should look like.
 
-```{r savant, fig.cap = "Our 2026 framing runs against Baseball Savant's, by player. Dashed line: equality.", fig.width = 6.5, fig.height = 2.3, out.width = "80%"}
-plot_savant(cmp_c, cmp_p, HOLDOUT_SEASON)
+```{r savant, fig.cap = "Our 2026 framing runs against Baseball Savant's, by player. Pitcher runs are total framing: pitch characteristic runs plus latent framing talent. Dashed line: equality.", fig.width = 6.5, fig.height = 2.3, out.width = "80%"}
+plot_savant(cmp_c, transform(m26, framing_runs = total_runs), HOLDOUT_SEASON)
 ```
 
-Our 2026 catcher framing runs track Savant's closely ($r = `r sprintf("%.2f", r26["catcher"])`$, Figure \ref{fig:savant}), and the 2026 leaders pass the sniff test: Dillon Dingler, Joe Mack, Luis Torrens, and Patrick Bailey top our catcher leaderboard. The agreement is a little lower than in the training seasons (`r rng(by_season$pearson[by_season$player == "catcher" & by_season$season != HOLDOUT_SEASON])`), which we expect from a season restated to the pre-ABS zone. Pitchers agree with Savant less ($r = `r sprintf("%.2f", r26["pitcher"])`$), and they should: Savant's pitcher number is the catcher framing that happened while he was on the mound, while ours removes the catcher and prices pitch characteristics separately. Adding pitch characteristic runs to latent framing talent raises the correlation with Savant from `r sprintf("%.2f", r26["pitcher"])` to `r sprintf("%.2f", r_savant_both)`, so Savant's pitcher leaderboard is measuring both of our sources at once.
+Our 2026 catcher framing runs track Savant's closely ($r = `r sprintf("%.2f", r26["catcher"])`$, Figure \ref{fig:savant}), and the 2026 leaders pass the sniff test: Dillon Dingler, Joe Mack, Luis Torrens, and Patrick Bailey top our catcher leaderboard. The agreement is a little lower than in the training seasons (`r rng(by_season$pearson[by_season$player == "catcher" & by_season$season != HOLDOUT_SEASON])`), which we expect since we restated to the wider pre-ABS zone. Our total pitcher framing, pitch characteristic runs plus latent framing talent, agrees with Savant less ($r = `r sprintf("%.2f", r_savant_both)`$). Savant's pitcher number is the catcher framing that happened while the pitcher was on the mound, while ours removes the catcher; thus, some disconnect is expected.
 
 ## Pitchers Matter as Much as Catchers per Pitch, but Not per Season
 
-```{r variance, fig.cap = "Share of player-effect variance by term, stage 2 fit on 2021--2025.", out.width = "54%"}
-knitr::include_graphics(fig("figures", "variance_components.png"))
+```{r variance, fig.cap = "Share of player-effect variance by term, stage 2 fit on 2021-2025.", fig.width = 4.5, fig.height = 1.4, out.width = "60%"}
+plot_variance(variance)
 ```
 
-Pitcher terms carry `r round(share(c("pitcher", "pitcher_type")))`% of the player-effect variance and catcher terms `r round(share(c("catcher", "catcher_type")))`% (Figure \ref{fig:variance}). On a single pitch, the spread of pitcher effects is as large as the spread of catcher effects: a one-standard-deviation pitcher moves the log-odds of a strike by `r sprintf("%.2f", per_pitch_sd["pitcher"])`, a catcher by `r sprintf("%.2f", per_pitch_sd["catcher"])`. Much more of the pitcher's effect is pitch-specific: his pitch-type term is nearly as large as his overall term, while the catcher's is small. A catcher frames every pitch type about equally well; a pitcher does not.
+Pitcher terms carry `r round(share(c("pitcher", "pitcher_type")))`% of the player-effect variance, and catcher terms `r round(share(c("catcher", "catcher_type")))`% (Figure \ref{fig:variance}). On a single pitch, the spread of pitcher effects is as large as the spread of catcher effects: a one-standard-deviation pitcher moves the log-odds of a strike by `r sprintf("%.2f", per_pitch_sd["pitcher"])`, a catcher by `r sprintf("%.2f", per_pitch_sd["catcher"])`. Much more of the pitcher's effect is pitch-specific: his pitch-type term is nearly as large as his overall term, while the catcher's is small. A catcher frames every pitch type about equally well; a pitcher does not.
 
 ```{r stability, fig.cap = "Left: framing runs per 1,000 opportunities, 2025 against 2026. Right: the 2025-to-2026 correlation projected to other sample sizes with the Spearman-Brown formula, from each group's median 2026 sample.", fig.show = "hold", out.width = "49%", fig.width = 3.8, fig.height = 2.8}
 plot_season_pairs(lb_p, lb_c, HOLDOUT_SEASON)
 plot_reliability(r_yoy26, n26)
 ```
 
-Per season the picture flips. In 2026 the median qualified catcher received `r format(n26[["catcher"]], big.mark = ",")` framing opportunities and the median pitcher `r n26[["pitcher"]]`, and the standard deviation of 2026 framing runs is `r sprintf("%.1f", sd26[["pitcher"]])` runs for pitchers against `r sprintf("%.1f", sd26[["catcher"]])` for catchers. From 2025 to 2026, framing rate correlates at `r sprintf("%.2f", r_yoy26[["catcher"]])` for catchers and `r sprintf("%.2f", r_yoy26[["pitcher"]])` for pitchers (Figure \ref{fig:stability}, left). The pitcher value is in line with earlier seasons, while the catcher value is the lowest of any season pair, again pointing at the ABS season. The gap between the two is mostly sample size. If the per-pitch signal is constant, the Spearman-Brown curve (right) says a pitcher observed for a catcher's season of pitches would repeat at $r \approx `r sprintf("%.2f", sb26)`$, higher than catchers did. Latent framing talent is a real, repeatable pitcher trait; one season is just too few pitches to read it.
+Per season the picture flips. In 2026 the median qualified catcher received `r format(n26[["catcher"]], big.mark = ",")` framing opportunities and the median pitcher `r n26[["pitcher"]]`. The standard deviation of 2026 framing runs is `r sprintf("%.1f", sd26[["pitcher"]])` runs for pitchers against `r sprintf("%.1f", sd26[["catcher"]])` for catchers. The pitcher spread is smaller because he has fewer pitches to show his talent. If the per-pitch signal is constant, the Spearman-Brown curve (right) says a pitcher observed for a catcher's season of pitches would repeat at $r \approx `r sprintf("%.2f", sb26)`$, higher than catchers did.
+
+From 2025 to 2026, framing runs per 1000 pitches correlate at `r sprintf("%.2f", r_yoy26[["catcher"]])` for catchers and `r sprintf("%.2f", r_yoy26[["pitcher"]])` for pitchers (Figure \ref{fig:stability}, left). The pitcher year-over-year stability is in line with earlier seasons, while the catcher stability is the lowest of any season pair. The catcher instability may be due to umpires calling tighter and more predictable zones in 2026, creating less opportunity for catcher framing. The positional gap is mostly due to a difference in sample size. Framing talent is a real, repeatable pitcher trait; the pitchers' relatively low pitch count per season makes the benefit of good framing relatively small.
+
+## Pitch Characteristics and Latent Framing Talent Are Two Separate Sources
 
 ```{r effects}
 eff <- effects |>
   dplyr::mutate(runs = 1000 * mean_abs_delta_runs) |>
   dplyr::select(pitch_group, feature, runs) |>
   tidyr::pivot_wider(names_from = pitch_group, values_from = runs)
-eff$feature <- c(x0_arm = "Release side (arm)", z0 = "Release height", extension = "Extension",
+eff$feature <- c(x0_arm = "Horizontal Release (arm side)", z0 = "Release height", extension = "Extension",
                  release_speed = "Velocity", drag = "Drag", ind_vert_break = "Induced vertical break",
                  horiz_break_arm = "Arm-side break", plate_x = "Horizontal location", zone_z = "Height in zone")[eff$feature]
 knitr::kable(eff, format = "latex", booktabs = TRUE, linesep = "", digits = 1, col.names = c("Characteristic", "Fastball", "Breaking", "Offspeed"),
@@ -210,37 +219,35 @@ knitr::kable(eff, format = "latex", booktabs = TRUE, linesep = "", digits = 1, c
   kableExtra::kable_styling(latex_options = "hold_position", font_size = 9)
 ```
 
-Pitch characteristics move called strikes, but each by little in the stage-1 model (Table \ref{tab:effects}). Setting one characteristic to its group mean changes framing by `r sprintf("%.1f", trait_runs[1])`--`r sprintf("%.1f", trait_runs[2])` runs per 1,000 pitches, against `r round(loc_runs[1])`--`r round(loc_runs[2])` runs for location. Velocity matters in every group; arm-side break matters most for fastballs; release side matters most for changeups and splitters, where a pitch from an unusual slot is harder to read. Small effects still add up for pitchers who are extreme on several at once.
-
-## Pitch Characteristics and Latent Framing Talent Are Two Separate Sources
+Pitch characteristics move called strikes, but each by little in the stage-1 model (Table \ref{tab:effects}). Setting one characteristic to its group mean changes framing by `r sprintf("%.1f", trait_runs[1])`--`r sprintf("%.1f", trait_runs[2])` runs per 1,000 pitches, against `r round(loc_runs[1])`--`r round(loc_runs[2])` runs for location. Velocity matters in every group; arm-side break matters most for fastballs; horizontal release matters most for changeups and splitters, where a pitch from an unusual slot is harder to read. Small effects still add up for pitchers who are extreme on several at once.
 
 ```{r sources, fig.cap = "2026 pitcher framing by source. Left: the top and bottom eight of 305 pitchers by latent framing talent, with pitch characteristic runs stacked on and a dot at the total. Right: the two sources against each other.", fig.show = "hold", out.width = "49%", fig.width = 3.6, fig.height = 3.0}
 plot_two_sources(lb2026)
 plot_sources_scatter(lb2026)
 ```
 
-Figure \ref{fig:sources} splits the 2026 leaders and trailers into their two sources. The sources are about the same size: across 305 qualified pitchers the standard deviation is `r sprintf("%.2f", sd_src["pc"])` runs for pitch characteristics and `r sprintf("%.2f", sd_src["lt"])` for latent framing talent. They also often point in opposite directions. Jacob deGrom, Dylan Cease, and Jacob Misiorowski rank near the top in latent framing talent while their pitch characteristics cost them strikes, so their totals are close to zero; Sean Manaea and Sonny Gray are the reverse. Among the top eight, only Ranger Suarez, Aaron Nola, Nolan McLean, and Eduardo Rodriguez gain on both.
+Figure \ref{fig:sources} splits the 2026 leaders and trailers into their two sources. The sources are about the same size: across 305 qualified pitchers the standard deviation is `r sprintf("%.2f", sd_src["pc"])` runs for pitch characteristics and `r sprintf("%.2f", sd_src["lt"])` for latent framing talent. They also tend to point in opposite directions. Jacob deGrom, Dylan Cease, and Jacob Misiorowski rank near the top in latent framing talent while their pitch characteristics cost them strikes, so their totals are close to zero; Sean Manaea and Sonny Gray are the reverse. Among the top eight, only Ranger Suarez, Aaron Nola, Nolan McLean, and Eduardo Rodriguez gain on both.
 
-The scatter (right) shows the relationship across the league: $r = `r sprintf("%.2f", r_stuff_talent)`$, or `r sprintf("%.2f", r_wo_valdez)` without Valdez. The negative slope has two readings. It may be real, if pitchers with characteristics that already earn strikes have less to gain from anything else. It may also be partly a model artifact: the stage-1 smooths and the stage-2 pitcher effects both explain a pitcher's called strikes, and for a pitcher whose characteristics are extreme, part of what the smooth credits to his pitches can be taken back by his random effect. We cannot separate the two with this design, so we read the correlation as an upper bound on how much the sources trade off. Either way, the relationship is weak enough that a ranking on either source alone misreads a pitcher, and teams cannot infer one from the other.
+The scatter (right) shows the relationship across the league: $r = `r sprintf("%.2f", r_stuff_talent)`$. The negative slope has two readings. It may be real, if pitchers with particularly wild characteristics that earn strikes are also hard for a catcher to frame or an umpire to read at the edge of the zone. It may also be partly a model artifact: the stage-1 smooths and the stage-2 pitcher effects both explain a pitcher's called strikes, and for a pitcher whose characteristics are extreme, part of what the smooth credits to his pitches can be taken back by his random effect. We cannot separate the two with this design, so we read the correlation as an upper bound on how much the sources trade off. Either way, the relationship is weak enough that a ranking on either source alone misreads a pitcher, and teams cannot infer one from the other.
 
-The split also changes who looks good. In 2026, `r pct(rk$opposite)` of qualified pitchers have sources with opposite signs, and adding pitch characteristic runs flips the sign of `r pct(rk$flip)` of pitchers' totals. Ranked by total framing instead of latent framing talent, the median pitcher moves `r rk$median_move` places out of 305, and `r pct(rk$move50)` move more than 50; only `r rk$top30` of the top 30 by talent stay in the top 30 by total. A team that ranks pitchers on Savant's net number is therefore ranking a mix in which neither source dominates: pitch characteristics alone explain `r pct(rk$var_pc)` of the variance of the total and latent framing talent `r pct(rk$var_lt)` (the shares sum past 100% because the sources are negatively correlated). The most extreme case is Framber Valdez, last of 305 in latent framing talent and second in pitch characteristics.
+The two sources also change who looks good. In 2026, `r pct(rk$opposite)` of qualified pitchers have sources with opposite signs, and adding pitch characteristic runs flips the sign of `r pct(rk$flip)` of pitchers' totals. Ranked by total framing instead of latent framing talent, the median pitcher moves `r rk$median_move` places out of 305, and `r pct(rk$move50)` move more than 50; only `r rk$top30` of the top 30 by talent stay in the top 30 by total. A team that ranks pitchers on our net number is therefore ranking a mix in which neither source dominates: pitch characteristics alone explain `r pct(rk$var_pc)` of the variance of the total and latent framing talent `r pct(rk$var_lt)` (the shares sum past 100% because the sources are negatively correlated). The most extreme case is Framber Valdez, last of 305 in latent framing talent and second in pitch characteristics.
 
 ## Case Study: Framber Valdez by Characteristic, Edge, and Pitch Type
 
-```{r valdez, fig.cap = "Valdez's 2026 framing runs. Left: pitch characteristic runs by characteristic (each one's exact share of the change from setting all seven to the pitch-type average), the 2026 re-centering, and latent framing talent. Right: pitch characteristic runs by zone edge, and called-strike rate minus the stage-1 expectation by edge, net of the 2026 league gap on that edge.", fig.show = "hold", out.width = "49%", fig.width = 4, fig.height = 2.5}
+```{r valdez, fig.cap = "Valdez's 2026 framing runs. Left: pitch characteristic runs by characteristic and latent framing talent. Right: pitch characteristic runs by zone edge, and called-strike rate minus the stage-1 expectation by edge", fig.show = "hold", out.width = "49%", fig.width = 4, fig.height = 2.5}
 plot_waterfall(parts, stuff_t, valdez_lt)
 plot_edges(parts, league)
 ```
 
-Valdez is the clearest example of why both sources must be measured. His 2026 pitch characteristics were worth `r f2(v$stuff_runs)` runs and his latent framing talent `r f2(valdez_lt)`, netting to zero (Figure \ref{fig:valdez}, left). Most of the pitch characteristic value comes from where he releases the ball: his far arm-side release is worth +1.28 runs on its own, with extension and release height adding another half run. His velocity is the only characteristic that costs him. On Savant's leaderboard, which shows only the net, he looks like an average framer.
+Valdez is the clearest example of why both sources must be measured. His 2026 pitch characteristics were worth `r f2(v$stuff_runs)` runs and his latent framing talent `r f2(valdez_lt)`, netting to zero (Figure \ref{fig:valdez}, left). Most of the pitch characteristic value comes from where he releases the ball: his far arm-side release is worth +1.28 runs on its own, with extension and release height adding another half run. His velocity is the only characteristic that costs him. On an aggregated leaderboard, which shows only the net, he looks like an average framer.
 
 The edge split (right) locates the deficit. His characteristics help on every edge, by 0.4 to 0.6 runs each, so the model expects him to get more strikes than average everywhere. He gets them on the glove side and bottom of the zone, but he falls 15 points short of the expected strike rate on the arm side and 7 points short at the top, after removing the league's own 2026 shortfall on each edge.
 
-```{r pitchtype, fig.cap = "Valdez's 2026 framing runs by pitch type: pitch characteristic runs by family plus latent framing talent; dots mark each pitch type's net. ``Other'' pools his slider and four-seamer (27 pitches).", fig.width = 6.6, fig.height = 2.3, out.width = "78%"}
+```{r pitchtype, fig.cap = "Valdez's 2026 framing runs by pitch type: pitch characteristic runs by family plus latent framing talent; dots mark each pitch type's net. ``Other'' pools his slider and four-seamer.", fig.width = 6.6, fig.height = 2.3, out.width = "78%"}
 plot_type_decomposition(dec)
 ```
 
-Figure \ref{fig:pitchtype} breaks the same 2026 total down by pitch type, and Table \ref{tab:pitchtable} adds where on the zone edge each pitch loses strikes. The sinker carries almost all of the pitch characteristic value (`r f2(dec_sum$stuff[dec_sum$pitch_type == "SI"])` runs, mostly release point) and over half of the latent framing talent deficit (`r f2(dec_sum$talent[dec_sum$pitch_type == "SI"])`); it still nets positive. The curveball has smaller positive characteristics that its talent deficit more than erases, and the changeup loses on both sources because its velocity and release side are worse than average for changeups.
+Figure \ref{fig:pitchtype} breaks the same 2026 total down by pitch type, and Table \ref{tab:pitchtable} adds where on the zone edge each pitch loses strikes. The sinker carries almost all of the pitch characteristic value (`r f2(dec_sum$stuff[dec_sum$pitch_type == "SI"])` runs, mostly release point) and over half of the latent framing talent deficit (`r f2(dec_sum$talent[dec_sum$pitch_type == "SI"])`); it still nets positive. The curveball has smaller positive characteristics that its talent deficit more than erases, and the changeup loses on both sources because its velocity and horizontal release are worse than average for changeups.
 
 ```{r pitchtable}
 edge_pts <- function(pt, e) { x <- gaps$pts[gaps$pitch_type == pt & gaps$edge == e]; if (length(x)) sprintf("%+.0f", x) else "" }
@@ -260,7 +267,9 @@ knitr::kable(t2_out, format = "latex", booktabs = TRUE, linesep = "", row.names 
 
 By pitch type, the arm-side deficit belongs to two pitches: Valdez's sinkers and curveballs are both called strikes about 18 points less often than expected there, while on the glove side both do slightly better than expected. For a left-hander, the arm side is away from a right-handed batter, and a sinker that finishes there is still running away from the zone, so the catcher receives it moving off the plate. The problem is not his sinker's shape, which the model already rewards, but how arm-side pitches are received or how they look when they arrive. We cannot tell from this data whether the umpire reacts to that movement or to the catcher's glove.
 
-The deficit is also the one place where earlier seasons are needed, to ask whether it persists. It does: his sinker's latent framing talent runs were negative in all six seasons (`r paste(f2(si_seasons$SI), collapse = ", ")` from 2021 to 2026), as were his curveball's. A pitch-specific, edge-specific, six-year pattern looks like a fixed trait, not noise. At the same time, the sinker's deficit per 1,000 pitches shrank from about $-9$ in 2024 to $-3.7$ in 2026 while his characteristics stayed elite, so the latent part is not frozen either.
+The deficit is also the one place where earlier seasons are needed to see whether it persists. His sinker's latent framing talent runs were negative in all six seasons (`r paste(f2(si_seasons$SI), collapse = ", ")` from 2021 to 2026), as were his curveballs. A pitch-specific, edge-specific, six-year pattern looks like a fixed trait, not noise. At the same time, the sinker's deficit per 1,000 pitches shrank from about $-9$ in 2024 to $-3.7$ in 2026 while his characteristics stayed elite, so the latent part is not frozen either.
+
+Catchers tend to be right-handed. That means glove-side movement from a left-handed pitcher moves away from the catcher's glove. He has to reach further across his body to receive the ball. This could be an issue since Valdez has his sinker and changeup both move in that direction. If a catcher is not set up close to the left-handed batter's box, then he is in a poor position to receive those pitches on Valdez’s arm side. If a catcher is positioned correctly for that pitch, they would be so far away from a normal position that the batter would sense it. This likely explains why these pitches lose so much latent framing talent. Each pitch characteristic on its own favors a called strike, but the movement forces the catcher to reach far from the center of the plate. The normal position makes for a poor presentation to the umpire, so the pitch earns fewer strikes on that edge than a traditional four-seam fastball or a right-handed sinker would. This theory could explain why the latent talent effect is so great for Valdez. 
 
 # Discussion
 
@@ -268,7 +277,7 @@ The deficit is also the one place where earlier seasons are needed, to ask wheth
 
 **Decisions for teams.** First, read pitcher framing as two numbers: a net near zero can hide two large, opposite sources, and only the pitch characteristic part should be assumed to follow a pitcher to a new team. Second, use the pitch-type and edge split to target development: for a pitcher like Valdez, the work is pairing him with catchers who receive arm-side pitches well and checking whether the catcher's setup or the pitch's late run is costing strikes. Third, pitcher framing is low leverage in a single season (the SD is under one run), so it should break ties in pitcher evaluation, not drive them.
 
-**Limitations.** We cannot say why latent framing talent exists. It could be deception, command (hitting the catcher's target), how a pitcher works with catchers, or an interaction between his pitch and the catcher's glove that the model cannot see. Pitchers throw to only a few catchers, so pitcher and catcher effects are partly confounded, and umpires are left out of the model. Finally, 2026 was called under a tighter zone and restated to the 2021--2025 basis, adding measurement error.
+**Limitations.** We cannot say why latent framing talent exists. It could be deception, command (hitting the catcher's target), how a pitcher works with catchers, or an interaction between his pitch and the catcher's glove that the model cannot see. Pitchers throw to only a few catchers, so pitcher and catcher effects are partly confounded, and umpires are left out of the model. Finally, 2026 was called under a tighter zone and restated to the 2021-2025 basis, adding measurement error.
 
 **Future work.** Pre-pitch catcher glove position would test whether Valdez's arm-side deficit is missed command or receiving. Pitchers who changed arm slot or velocity would show whether latent framing talent moves too.
 
@@ -277,14 +286,3 @@ The deficit is also the one place where earlier seasons are needed, to ask wheth
 # References
 
 <div id="refs"></div>
-
-\newpage
-\appendix
-\renewcommand{\thesection}{\Alph{section}}
-\setcounter{section}{0}
-
-# Appendix
-
-## Reproducing the Results
-
-All code is in the project repository and in the single submission script `submission/pitcher_framing.R`. `Rscript R/full_pipeline.R` downloads the data and fits every model (about 11 minutes and 12 GB of memory on a 12-core laptop); `bash scripts/deck/run_deck.sh` builds the pitch characteristic run tables; and this paper renders from the committed tables with `rmarkdown::render("docs/paper.Rmd")`. The charts drawn in the paper and the pitch-type decomposition are in `R/paper.R`.
